@@ -297,7 +297,7 @@
   T.stage = stage;
 
   T.css(`
-:host { all: initial; }
+:host { all: initial; --ease: cubic-bezier(.22, 1, .36, 1); --spring: cubic-bezier(.34, 1.32, .64, 1); }
 * { box-sizing: border-box; }
 :host, .stage { font-family: "AMTV Brand", Roboto, "Noto Sans", system-ui, sans-serif; color: #f2f2f5; -webkit-font-smoothing: antialiased; }
 .ic { display: inline-flex; width: 1em; height: 1em; flex: none; align-items: center; justify-content: center; }
@@ -307,13 +307,13 @@ img { display: block; }
 [hidden] { display: none !important; }
 
 .nav { position: absolute; top: 0; left: 0; right: 0; height: 64px; z-index: 5; display: flex; justify-content: center;
-  align-items: center; background: #0a0a0a; transition: opacity .4s; }
+  align-items: center; background: #0a0a0a; transition: opacity .36s var(--ease), transform .4s var(--ease); }
 .nav.ghost { background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 100%); }
-.nav.ghost:not(:focus-within):not(.has-focus) { opacity: 0; }
+.nav.ghost:not(:focus-within):not(.has-focus) { opacity: 0; transform: translateY(-10px); pointer-events: none; }
 .pill { display: flex; gap: 10px; padding: 6px 10px; border-radius: 999px; background: rgba(28,28,30,.82);
   box-shadow: 0 4px 20px rgba(0,0,0,.32), inset 0 0 0 1px rgba(255,255,255,.1); }
 .tab { padding: 8px 18px; border-radius: 999px; font-size: 13px; font-weight: 500; color: #9a9a9a; white-space: nowrap;
-  display: flex; align-items: center; gap: 6px; transition: background-color .15s, color .15s, transform .15s, font-weight .25s; }
+  display: flex; align-items: center; gap: 6px; transition: background-color .22s var(--ease), color .22s var(--ease), transform .26s var(--spring), font-weight .25s; }
 .tab .ic { font-size: 15px; }
 .tab.sel { color: #fff; font-weight: 600; }
 /* A label is as wide as its bold self, so turning bold (a variable font eases into it) moves nothing. */
@@ -325,20 +325,21 @@ img { display: block; }
 .playing .eq i { background: #fa233b; }
 
 .stage { position: absolute; inset: 0; }
-.screen { position: absolute; inset: 64px 0 0 0; overflow: hidden; background: #000; }
+.screen { position: absolute; inset: 64px 0 0 0; overflow: hidden; background: #000; will-change: transform, opacity; }
 .screen.full { inset: 0; }
-.screen.enter { z-index: 3; opacity: 0; }
-.screen.enter.in { opacity: 1; transition: opacity .25s ease-out; }
-.page { position: relative; padding: 24px 0 100px; transition: transform .25s ease-out; will-change: transform; }
+.screen.enter { z-index: 3; opacity: 0; transform: scale(.972); }
+.screen.enter.in { opacity: 1; transform: scale(1); transition: opacity .34s var(--ease), transform .4s var(--ease); }
+.screen.leave { z-index: 1; opacity: 0; transform: scale(1.018); transition: opacity .28s var(--ease), transform .36s var(--ease); pointer-events: none; }
+.page { position: relative; padding: 24px 0 100px; transition: transform .32s var(--ease); will-change: transform; }
 
 h1 { font-size: 26px; font-weight: 700; letter-spacing: -.4px; margin: 4px 48px 18px; }
 h2 { font-size: 18px; font-weight: 600; margin: 0 48px 4px; color: #f2f2f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shelf { margin-bottom: 18px; }
 .vp { overflow: hidden; padding: 12px 0 10px; }
-.track { position: relative; display: flex; gap: 14px; padding: 0 48px; transition: transform .22s ease-out; }
+.track { position: relative; display: flex; gap: 14px; padding: 0 48px; transition: transform .28s var(--ease); }
 
-.card { flex: none; width: var(--w, 130px); transition: transform .15s ease-out; }
-.card .art { position: relative; width: var(--w, 130px); height: var(--h, var(--w, 130px)); border-radius: 10px; overflow: hidden; background: #1c1c1e; }
+.card { flex: none; width: var(--w, 130px); transition: transform .24s var(--spring); }
+.card .art { position: relative; width: var(--w, 130px); height: var(--h, var(--w, 130px)); border-radius: 10px; overflow: hidden; background: #1c1c1e; transition: box-shadow .24s var(--ease); }
 .card .art img, .card .art .noart { width: 100%; height: 100%; object-fit: cover; }
 .card.round .art { border-radius: 50%; }
 .card .t1 { margin-top: 7px; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -349,13 +350,14 @@ h2 { font-size: 18px; font-weight: 600; margin: 0 48px 4px; color: #f2f2f5; whit
 .noart { background: #2a2a2c; }
 
 .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; border-radius: 12px; background: rgba(255,255,255,.12);
-  font-size: 14px; font-weight: 600; transition: transform .15s, background-color .15s, color .15s; }
+  font-size: 14px; font-weight: 600; transition: transform .22s var(--spring), background-color .2s var(--ease), color .2s var(--ease); }
 .btn .ic { font-size: 16px; }
 .btn.red { background: #fa233b; }
 .btn.focus { transform: scale(1.07); background: #fff; color: #000; box-shadow: 0 8px 20px rgba(0,0,0,.5); }
 .btns { display: flex; gap: 14px; padding: 6px 0; }
 
-.list .item { display: flex; align-items: center; gap: 14px; padding: 9px 12px; border-radius: 8px; font-size: 14px; }
+.list .item { display: flex; align-items: center; gap: 14px; padding: 9px 12px; border-radius: 8px; font-size: 14px;
+  transition: background-color .18s var(--ease), color .18s var(--ease), transform .22s var(--spring); }
 .list .item.focus { background: #f2f2f5; color: #000; }
 .list .item.focus .b, .list .item.focus .d, .list .item.focus .n { color: #555; }
 .item .ex { font-size: 10px; color: #8a8a8e; margin-left: 5px; vertical-align: -1px; }
@@ -387,16 +389,23 @@ h2 { font-size: 18px; font-weight: 600; margin: 0 48px 4px; color: #f2f2f5; whit
 .item.loading > :not(.mspin), .btn.loading > :not(.mspin), .chip.loading > :not(.mspin) { opacity: .4; transition: opacity .2s; }
 .busy i { position: absolute; left: 30.5px; top: 14px; width: 3px; height: 9px; border-radius: 2px; background: #fff; transform-origin: 1.5px 18px; }
 @keyframes amtvspin { to { transform: rotate(360deg); } }
-.toast { position: absolute; left: 50%; bottom: 36px; transform: translate(-50%, 20px); opacity: 0; z-index: 20;
-  background: #2c2c2e; padding: 12px 22px; border-radius: 12px; font-size: 15px; transition: opacity .2s, transform .2s; max-width: 70%; }
-.toast.on { opacity: 1; transform: translate(-50%, 0); }
+.toast { position: absolute; left: 50%; bottom: 36px; transform: translate(-50%, 16px) scale(.94); opacity: 0; z-index: 20;
+  background: rgba(34,34,38,.92); padding: 11px 22px; border-radius: 999px; font-size: 14px; font-weight: 500;
+  box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.12);
+  transition: opacity .26s var(--ease), transform .32s var(--spring); max-width: 70%; pointer-events: none; }
+.toast.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
 
-.layer { position: absolute; inset: 0; z-index: 10; display: none; background: rgba(0,0,0,.6); align-items: center; justify-content: center; }
-.layer.on { display: flex; }
-.menu { width: 340px; max-height: 440px; overflow: hidden; background: #1c1c1e; border-radius: 14px; padding: 8px; }
-.menu .hd { font-size: 13px; color: #999; padding: 10px 12px; border-bottom: 1px solid #2e2e30; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.menu .mi { padding: 12px 14px; border-radius: 8px; font-size: 15px; }
-.menu .mi.focus { background: #3a3a3c; }
+.layer { position: absolute; inset: 0; z-index: 10; display: flex; background: rgba(0,0,0,.58); align-items: center; justify-content: center;
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .24s var(--ease), visibility 0s linear .24s; }
+.layer.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .24s var(--ease), visibility 0s; }
+.menu { width: 340px; max-height: 440px; overflow: hidden; background: rgba(30,30,34,.96); border-radius: 16px; padding: 8px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.12);
+  transform: scale(.93) translateY(8px); transition: transform .28s var(--spring); }
+.layer.on .menu { transform: scale(1) translateY(0); }
+.menu .hd { font-size: 13px; color: #999; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.08); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu .mi { padding: 12px 14px; border-radius: 10px; font-size: 15px; transition: background-color .16s var(--ease), transform .2s var(--spring); }
+.menu .mi.focus { background: rgba(255,255,255,.16); }
+.f.press { transform: scale(.94) !important; transition-duration: .09s !important; }
 .menu .mi.on { display: flex; align-items: center; justify-content: space-between; }
 .menu .mi.on::after { content: ''; width: 6px; height: 12px; margin: -3px 6px 0 12px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 `);
@@ -553,14 +562,14 @@ h2 { font-size: 18px; font-weight: 600; margin: 0 48px 4px; color: #f2f2f5; whit
     return s;
   }
 
-  // Screens cross-fade: the new one comes up over the old (opacity only, 0.25 s), then the old hides.
+  // Screens flow smoothly: the new screen glides in with a subtle depth scale while the old fades away.
   let shown = null, fadeT = 0;
   function show(s, focusIt) {
     const prev = shown && shown !== s && shown.el.isConnected && !shown.el.hidden ? shown : null;
     shown = s;
     clearTimeout(fadeT);
     for (const el of stage.children) {
-      el.classList.remove('enter', 'in');
+      el.classList.remove('enter', 'in', 'leave');
       if (el !== s.el && (!prev || el !== prev.el)) el.hidden = true;
     }
     s.el.hidden = false;
@@ -568,7 +577,12 @@ h2 { font-size: 18px; font-weight: 600; margin: 0 48px 4px; color: #f2f2f5; whit
       s.el.classList.add('enter');
       void s.el.offsetWidth;
       s.el.classList.add('in');
-      fadeT = setTimeout(() => { prev.el.hidden = true; s.el.classList.remove('enter', 'in'); }, 270);
+      prev.el.classList.add('leave');
+      fadeT = setTimeout(() => {
+        prev.el.hidden = true;
+        prev.el.classList.remove('leave');
+        s.el.classList.remove('enter', 'in');
+      }, 400);
     }
     if (s.ghostNav && !nav.classList.contains('ghost')) {
       nav.style.transition = 'none';
@@ -678,7 +692,14 @@ h2 { font-size: 18px; font-weight: 600; margin: 0 48px 4px; color: #f2f2f5; whit
         case 'down': moveV(1); return true;
         case 'left': moveH(-1); return true;
         case 'right': moveH(1); return true;
-        case 'ok': if (cur && cur._onok) cur._onok(cur); return true;
+        case 'ok':
+          if (cur && cur._onok) {
+            const pressed = cur;
+            pressed.classList.add('press');
+            setTimeout(() => pressed.classList.remove('press'), 110);
+            pressed._onok(pressed);
+          }
+          return true;
         case 'hold': if (cur && cur._onhold) cur._onhold(cur); else if (cur && cur._onok) cur._onok(cur); return true;
         case 'back': return back();
       }
@@ -696,10 +717,11 @@ h2 { font-size: 18px; font-weight: 600; margin: 0 48px 4px; color: #f2f2f5; whit
     toastTimer = setTimeout(() => toastEl.classList.remove('on'), 2600);
   };
 
-  let menuReturn = null, menuOpenedAt = 0;
+  let menuReturn = null, menuOpenedAt = 0, menuClearT = 0;
   // items: [{label, run, on}] — a held OK opens these; its own release must not pick the first item.
   // In a list of options, `on` is the current one: ticked, and where the focus starts.
   T.menu = function (title, items) {
+    clearTimeout(menuClearT);
     menuReturn = cur;
     menuOpenedAt = Date.now();
     layer.replaceChildren(h('div', 'menu', title ? h('div', 'hd', title) : null,
@@ -708,12 +730,14 @@ h2 { font-size: 18px; font-weight: 600; margin: 0 48px 4px; color: #f2f2f5; whit
         T.closeMenu();
         it.run();
       } }, it.label))));
+    void layer.offsetWidth;
     layer.classList.add('on');
     T.focus(layer.querySelector('.f.on') || layer.querySelector('.f'));
   };
   T.closeMenu = function () {
     layer.classList.remove('on');
-    layer.replaceChildren();
+    clearTimeout(menuClearT);
+    menuClearT = setTimeout(() => { if (!layer.classList.contains('on')) layer.replaceChildren(); }, 260);
     if (menuReturn && menuReturn.isConnected) T.focus(menuReturn);
     else { const s = active(); if (s) T.focus(first(s) || tabEls[tab]); }
   };
