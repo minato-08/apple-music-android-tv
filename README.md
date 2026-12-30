@@ -2,23 +2,35 @@
 
 <img src="docs/icon.png" width="96" alt="AMTV icon">
 
-# AMTV — Apple Music for Android TV & Google TV
+# AMTV (Apple Music UI Fork) — Apple Music for Android TV & Google TV
 
-**An unofficial Apple Music app for Android TV, Google TV, Xiaomi Mi Box, Chromecast with Google TV, NVIDIA Shield and other Android-based TV boxes — made for the remote.**
+**A fork of [megarohas/apple-music-android-tv](https://github.com/megarohas/apple-music-android-tv) featuring a redesigned Now Playing screen inspired by Apple Music's native full-screen player (macOS / iPadOS) with an ultra-lightweight liquid-marble fluid backdrop.**
 
-[![Download APK](https://img.shields.io/github/v/release/megarohas/apple-music-android-tv?label=Download%20APK&color=fa233b&style=for-the-badge)](https://github.com/megarohas/apple-music-android-tv/releases/latest/download/amtv.apk)
+[![Download APK](https://img.shields.io/github/v/release/minato-08/apple-music-android-tv?label=Download%20APK&color=fa233b&style=for-the-badge)](https://github.com/minato-08/apple-music-android-tv/releases/latest/download/amtv.apk)
 &nbsp;
 [![License: MIT](https://img.shields.io/badge/license-MIT-333?style=for-the-badge)](LICENSE)
 
 **English** · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Русский](README.ru.md) · [हिन्दी](README.hi.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-[Install in 5 minutes](#install) · [Remote controls](#using-it-with-the-remote) · [FAQ](#faq) · [How it works](#how-it-works)
+[What’s different in this fork](#whats-different-in-this-fork) · [Install in 5 minutes](#install) · [Remote controls](#using-it-with-the-remote) · [FAQ](#faq) · [How it works](#how-it-works)
 
 <img src="docs/screenshots/now_controls.jpg" width="820" alt="AMTV Now Playing screen on a TV">
 
 </div>
 
 ---
+
+## What’s different in this fork
+
+Built on top of upstream [megarohas/apple-music-android-tv](https://github.com/megarohas/apple-music-android-tv) (`v1.0.9`), this fork redesigns the **Now Playing** experience to closely mirror Apple Music’s native full-screen player while staying smooth on low-power Android TV boxes:
+
+- **Liquid-marble fluid backdrop** — extracts an 8×8 tone-tuned color palette from the album artwork and renders a slow, swirling liquid-marble shader (`64×36` WebGL / `32×18` 2D Canvas fallback, VSync-aligned ~20 fps) with smooth cross-fades between tracks.
+- **Native full-screen layout & transitions** — large square cover that springs down softly when paused, left-aligned `Title` and `Artist — Album` with ★ / ••• actions, knobbed white scrubber with elapsed and remaining (`-M:SS`) times, single-row transport (`Shuffle · Prev · Play/Pause · Next · Repeat`), and bottom-right Lyrics / Up Next buttons. Slides smoothly via GPU transforms into a 2-column view when Lyrics or Up Next is opened.
+- **Dedicated Up Next (Queue) panel** — toggleable queue view with artwork thumbnails; press **→** to browse upcoming tracks and **OK** to jump straight to any song.
+- **Improved synced lyrics** — better Japanese/CJK syllable highlighting and line wrapping, subtle interlude dots (`• • •`), and unified motion across screens, menus and toasts.
+- **3-level visual effects setting** — **Settings → Now Playing visuals**: *Balanced (animated background)* (default, fast on low-end boxes), *Full (animated background & lyric blur)*, or *Lightweight (static background)*.
+
+> **Note:** Because this fork is signed with its own release key, uninstall the upstream AMTV APK once before installing this fork. Subsequent updates from this fork can be installed right over the existing app without signing in again.
 
 ## What is this?
 
@@ -80,13 +92,13 @@ It is free, open source and contains **no hacks**: under the hood it runs **Appl
    *(the path differs a little between TVs; search Settings for “Unknown sources”)*.
 3. Open **Downloader**, type this address and press **Go**:
    ```
-   https://github.com/megarohas/apple-music-android-tv/releases/latest/download/amtv.apk
+   https://github.com/minato-08/apple-music-android-tv/releases/latest/download/amtv.apk
    ```
 4. When it finishes, press **Install**, then **Open**.
 
 ### Option 2 — send the file from your phone or computer
 
-1. Download [`amtv.apk`](https://github.com/megarohas/apple-music-android-tv/releases/latest/download/amtv.apk).
+1. Download [`amtv.apk`](https://github.com/minato-08/apple-music-android-tv/releases/latest/download/amtv.apk).
 2. Send it to the TV with an app like **Send Files to TV**, **LocalSend**, or a USB stick.
 3. Open it on the TV with a file manager and press **Install** (allow “Unknown sources” for that file manager when asked).
 
@@ -124,8 +136,8 @@ In **Now Playing**:
 | any key | Shows the controls (they hide after a few seconds) |
 | **← / →** while controls are hidden | Previous / next track |
 | **↓** to the progress bar, then **← / →** | Scrub 10 s per press (one smooth seek after you stop) |
-| ⭐ | Add to / remove from Favorites |
-| lyrics button | Lyrics on / off |
+| ⭐ / ••• | Add/remove Favorites, or open track menu (Add to Library, Station, Go to Artist/Album) |
+| Lyrics / Up Next (bottom-right) | Toggle synced lyrics or Up Next queue (press **→** to pick a queued track) |
 
 ## Voice assistants & automation
 

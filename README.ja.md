@@ -2,23 +2,35 @@
 
 <img src="docs/icon.png" width="96" alt="AMTV のアイコン">
 
-# AMTV — Android TV・Google TV 向け Apple Music
+# AMTV（Apple Music 本家風 UI フォーク）— Android TV・Google TV 向け Apple Music
 
-**Android TV、Google TV、Xiaomi Mi Box、Chromecast with Google TV、NVIDIA Shield をはじめ、Android 搭載の TV ボックスで使える非公式の Apple Music アプリです。リモコン操作を前提に作られています。**
+**[megarohas/apple-music-android-tv](https://github.com/megarohas/apple-music-android-tv) をベースに、再生画面を Apple Music 本家（macOS / iPadOS フルスクリーン）風の見た目と動き・超軽量な液面マーブル背景へ刷新したフォーク版です。**
 
-[![APK をダウンロード](https://img.shields.io/github/v/release/megarohas/apple-music-android-tv?label=APK%20%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89&color=fa233b&style=for-the-badge)](https://github.com/megarohas/apple-music-android-tv/releases/latest/download/amtv.apk)
+[![APK をダウンロード](https://img.shields.io/github/v/release/minato-08/apple-music-android-tv?label=APK%20%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89&color=fa233b&style=for-the-badge)](https://github.com/minato-08/apple-music-android-tv/releases/latest/download/amtv.apk)
 &nbsp;
 [![ライセンス：MIT](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-MIT-333?style=for-the-badge)](LICENSE)
 
 [English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Русский](README.ru.md) · [हिन्दी](README.hi.md) · **日本語** · [简体中文](README.zh-CN.md)
 
-[5 分でインストール](#インストール) · [リモコン操作](#リモコンでの操作) · [よくある質問](#よくある質問) · [しくみ](#しくみ)
+[このフォークでの変更点](#このフォークでの変更点) · [5 分でインストール](#インストール) · [リモコン操作](#リモコンでの操作) · [よくある質問](#よくある質問) · [しくみ](#しくみ)
 
 <img src="docs/screenshots/now_controls.jpg" width="820" alt="テレビに表示された AMTV の「再生中」画面">
 
 </div>
 
 ---
+
+## このフォークでの変更点
+
+上流の [megarohas/apple-music-android-tv](https://github.com/megarohas/apple-music-android-tv)（`v1.0.9`）をもとに、低スペックな Android TV でも軽快に動く設計を守りつつ、**再生画面と全体のモーションを Apple Music 本家風に刷新**しています：
+
+- **超軽量な液面マーブル流体背景** — アートワークから 8×8 のトーン調整済みカラーパレットを抽出し、2つの渦とドメインワーピングで液面のマーブル模様をゆっくり描画（`64×36` WebGL / `32×18` 2D Canvas フォールバック、VSync 同期 ~20fps）。曲の切り替え時も滑らかに色が溶け替わります。
+- **本家フルスクリーン準拠のレイアウト＆モーション** — 一時停止でキュッと縮小する大きな正方形アートワーク、左揃えの「曲名 / アーティスト — アルバム名」と ★ / ••• ボタン、丸ノブ付きの白いシークバー（経過時間 / 残り時間 `-M:SS`）、1行トランスポート（シャッフル・前へ・再生/一時停止・次へ・リピート）、右下角の歌詞・次に再生ボタン。パネル開閉時は GPU `transform` で中央 ⇄ 2カラムが滑らかにスライドします。
+- **独立した「次に再生（キュー）」パネル** — サムネイル付きの曲リストを表示し、リモコンの **→** で曲を選んで **OK** で即ジャンプ再生できます。
+- **日本語同期歌詞の改善** — 日本語（CJK）の音節・文節ハイライトと自然な折り返し、間奏ドット（`• • •`）、およびキャッシュ再表示時のハイライト不具合を修正しました。
+- **3 段階のエフェクト設定** — 「設定 → 再生画面のエフェクト」から **バランス（動く背景・軽快）**（初期設定）／ **フル（動く背景・歌詞ぼかし）** ／ **軽量（静止背景・最軽量）** を選べます。
+
+> **注意：** 上流版とは別の署名鍵でビルドしているため、上流の AMTV が入っている場合は初回のみアンインストールしてからインストールしてください。このフォーク版同士のアップデートは上書きインストールでサインイン状態が維持されます。
 
 ## AMTV とは
 
@@ -82,13 +94,13 @@
    *（項目の場所はテレビによって少し異なります。設定で「提供元不明のアプリ」を検索してください）*。
 3. **Downloader** を開き、次のアドレスを入力して **Go** を押します：
    ```
-   https://github.com/megarohas/apple-music-android-tv/releases/latest/download/amtv.apk
+   https://github.com/minato-08/apple-music-android-tv/releases/latest/download/amtv.apk
    ```
 4. ダウンロードが終わったら**インストール**を押し、続けて**開く**を押します。
 
 ### 方法 2 — スマートフォンやパソコンからファイルを送る
 
-1. [`amtv.apk`](https://github.com/megarohas/apple-music-android-tv/releases/latest/download/amtv.apk) をダウンロードします。
+1. [`amtv.apk`](https://github.com/minato-08/apple-music-android-tv/releases/latest/download/amtv.apk) をダウンロードします。
 2. **Send Files to TV** や **LocalSend** などのアプリ、または USB メモリでテレビに送ります。
 3. テレビのファイルマネージャでファイルを開き、**インストール**を押します（確認が表示されたら、そのファイルマネージャに「提供元不明のアプリ」を許可してください）。
 
@@ -126,8 +138,8 @@ adb install amtv.apk
 | 任意のキー | コントロールを表示（数秒後に隠れます） |
 | コントロールが隠れているときに **← / →** | 前 / 次の曲 |
 | **↓** で進行状況バーへ移動し、**← / →** | 1 回押すごとに 10 秒移動（押すのをやめると、なめらかに 1 回でシーク） |
-| ⭐ | お気に入りに追加 / 削除 |
-| 歌詞ボタン | 歌詞のオン / オフ |
+| ⭐ / ••• | お気に入り切替、または曲メニュー（ライブラリ追加・ステーション・アーティスト/アルバムを開く） |
+| 歌詞 / 次に再生（右下） | 同期歌詞または次に再生キューの切替（キュー表示中は **→** で曲を選択して再生） |
 
 ## 音声アシスタントと自動化
 
