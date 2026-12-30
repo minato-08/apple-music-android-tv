@@ -19,46 +19,50 @@
   T.css(`
 .np { background: #0a0a0d; overflow: hidden; }
 
-/* ---- Dynamic fluid mesh backdrop (two cross-fading slots, noise-free multi-step downsample) ---- */
-.np .mesh { position: absolute; inset: 0; overflow: hidden; background: #0c0c10; }
-.np .slot { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s ease; }
+/* ---- Apple-style palette-driven fluid mesh gradient (pure CSS gradients, zero canvas noise) ---- */
+.np .mesh { position: absolute; inset: 0; overflow: hidden; background: #0d0d12; }
+.np .slot { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s ease;
+  background: linear-gradient(135deg, var(--bg0, #161426) 0%, var(--bg1, #1e1528) 52%, var(--bg2, #0e0e16) 100%); }
 .np .slot.on { opacity: 1; }
-.np .slot .base { position: absolute; inset: -4%; width: 108%; height: 108%; filter: saturate(1.5) brightness(.84); }
-.np .slot .orb { position: absolute; opacity: .54; will-change: transform; pointer-events: none; }
-.np .slot .orb.o1 { width: 88%; height: 132%; left: -26%; top: -32%; }
-.np .slot .orb.o2 { width: 82%; height: 124%; right: -24%; top: -24%; opacity: .52; }
-.np .slot .orb.o3 { width: 90%; height: 128%; left: 4%; bottom: -46%; opacity: .48; }
-.np .slot .orb.o4 { width: 76%; height: 112%; right: -16%; bottom: -32%; opacity: .46; }
-.np.rich .slot.on .orb.o1 { animation: amtvOrb1 26s ease-in-out infinite alternate; }
-.np.rich .slot.on .orb.o2 { animation: amtvOrb2 31s ease-in-out infinite alternate; }
-.np.rich .slot.on .orb.o3 { animation: amtvOrb3 37s ease-in-out infinite alternate; }
-.np.rich .slot.on .orb.o4 { animation: amtvOrb4 23s ease-in-out infinite alternate; }
-.np.paused .slot .orb, .np:not(.rich) .slot .orb { animation-play-state: paused !important; }
-.np:not(.rich) .slot .orb.o3, .np:not(.rich) .slot .orb.o4 { display: none; }
-@keyframes amtvOrb1 {
-  0%   { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
-  50%  { transform: translate3d(12%, 8%, 0) scale(1.12) rotate(22deg); }
-  100% { transform: translate3d(4%, -6%, 0) scale(1.04) rotate(45deg); }
+.np .slot .blob { position: absolute; will-change: transform; pointer-events: none; }
+.np .slot .blob.b1 { width: 105%; height: 145%; left: -30%; top: -40%;
+  background: radial-gradient(closest-side, var(--c1a, rgba(130,90,220,.82)) 0%, var(--c1b, rgba(130,90,220,.44)) 42%, var(--c1c, rgba(130,90,220,.14)) 72%, rgba(0,0,0,0) 100%); }
+.np .slot .blob.b2 { width: 100%; height: 138%; right: -28%; top: -32%;
+  background: radial-gradient(closest-side, var(--c2a, rgba(220,75,140,.78)) 0%, var(--c2b, rgba(220,75,140,.4)) 42%, var(--c2c, rgba(220,75,140,.12)) 72%, rgba(0,0,0,0) 100%); }
+.np .slot .blob.b3 { width: 112%; height: 142%; left: -10%; bottom: -56%;
+  background: radial-gradient(closest-side, var(--c3a, rgba(65,130,215,.72)) 0%, var(--c3b, rgba(65,130,215,.36)) 42%, var(--c3c, rgba(65,130,215,.1)) 72%, rgba(0,0,0,0) 100%); }
+.np .slot .blob.b4 { width: 92%; height: 128%; right: -18%; bottom: -44%;
+  background: radial-gradient(closest-side, var(--c4a, rgba(235,140,70,.72)) 0%, var(--c4b, rgba(235,140,70,.36)) 42%, var(--c4c, rgba(235,140,70,.1)) 72%, rgba(0,0,0,0) 100%); }
+.np.rich .slot.on .blob.b1 { animation: amtvBlob1 24s ease-in-out infinite alternate; }
+.np.rich .slot.on .blob.b2 { animation: amtvBlob2 29s ease-in-out infinite alternate; }
+.np.rich .slot.on .blob.b3 { animation: amtvBlob3 35s ease-in-out infinite alternate; }
+.np.rich .slot.on .blob.b4 { animation: amtvBlob4 27s ease-in-out infinite alternate; }
+.np.paused .slot .blob, .np:not(.rich) .slot .blob { animation-play-state: paused !important; }
+@keyframes amtvBlob1 {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(14%, 10%, 0) scale(1.1); }
+  100% { transform: translate3d(5%, -6%, 0) scale(1.03); }
 }
-@keyframes amtvOrb2 {
-  0%   { transform: translate3d(0, 0, 0) scale(1.06) rotate(0deg); }
-  50%  { transform: translate3d(-11%, 10%, 0) scale(.96) rotate(-25deg); }
-  100% { transform: translate3d(-5%, -8%, 0) scale(1.1) rotate(-42deg); }
+@keyframes amtvBlob2 {
+  0%   { transform: translate3d(0, 0, 0) scale(1.05); }
+  50%  { transform: translate3d(-13%, 12%, 0) scale(.96); }
+  100% { transform: translate3d(-6%, -7%, 0) scale(1.1); }
 }
-@keyframes amtvOrb3 {
-  0%   { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
-  50%  { transform: translate3d(-8%, -10%, 0) scale(1.14) rotate(18deg); }
-  100% { transform: translate3d(10%, -4%, 0) scale(.98) rotate(36deg); }
+@keyframes amtvBlob3 {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(10%, -12%, 0) scale(1.12); }
+  100% { transform: translate3d(-8%, -4%, 0) scale(.98); }
 }
-@keyframes amtvOrb4 {
-  0%   { transform: translate3d(0, 0, 0) scale(1.02) rotate(0deg); }
-  100% { transform: translate3d(-12%, -10%, 0) scale(1.15) rotate(-30deg); }
+@keyframes amtvBlob4 {
+  0%   { transform: translate3d(0, 0, 0) scale(1.02); }
+  50%  { transform: translate3d(-12%, -10%, 0) scale(1.12); }
+  100% { transform: translate3d(4%, -14%, 0) scale(.98); }
 }
 .np .veil { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse at 35% 42%, rgba(0,0,0,.04) 0%, rgba(0,0,0,.26) 68%, rgba(0,0,0,.44) 100%); }
+  background: radial-gradient(ellipse at 50% 42%, rgba(0,0,0,.04) 0%, rgba(0,0,0,.22) 72%, rgba(0,0,0,.38) 100%); }
 .np.split .veil {
-  background: linear-gradient(90deg, rgba(0,0,0,.14) 0%, rgba(0,0,0,.18) 44%, rgba(0,0,0,.28) 100%),
-              radial-gradient(ellipse at 30% 45%, rgba(0,0,0,.02) 0%, rgba(0,0,0,.32) 100%); }
+  background: linear-gradient(90deg, rgba(0,0,0,.1) 0%, rgba(0,0,0,.14) 44%, rgba(0,0,0,.22) 100%),
+              radial-gradient(ellipse at 32% 45%, rgba(0,0,0,.03) 0%, rgba(0,0,0,.28) 100%); }
 
 /* ---- Page & two-column animated stage ---- */
 .np .page { position: absolute; inset: 0; padding: 0; transition: none; }
@@ -325,12 +329,11 @@
     applyRich();
     T.onPlayerPrefs = applyRich;
 
-    // ---- Dynamic mesh backdrop: two slots for smooth cross-fade on track change
+    // ---- Dynamic mesh backdrop: two cross-fading slots driven by extracted palette colors
     function makeSlot() {
-      const base = h('canvas', { class: 'base', width: 64, height: 36 });
-      const orbs = [1, 2, 3, 4].map((n) => h('canvas', { class: 'orb o' + n, width: 64, height: 64 }));
-      const el = h('div', 'slot', base, ...orbs);
-      return { el, base, orbs };
+      const el = h('div', 'slot',
+        h('div', 'blob b1'), h('div', 'blob b2'), h('div', 'blob b3'), h('div', 'blob b4'));
+      return { el };
     }
     const slotA = makeSlot(), slotB = makeSlot();
     const mesh = h('div', 'mesh', slotA.el, slotB.el);
@@ -648,70 +651,197 @@
       paintProgress();
     }
 
-    // ---- Dynamic mesh backdrop via progressive downsampling (zero ctx.filter / blend artifacts)
-    function smoothCtx(c) {
-      const ctx = c.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      return ctx;
+    // ---- Characteristic color extraction → curated multi-layer CSS mesh gradient
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+      let hVal = 0, sVal = 0, lVal = (mx + mn) / 2;
+      if (d > 1e-5) {
+        sVal = d / (1 - Math.abs(2 * lVal - 1));
+        if (mx === r) hVal = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+        else if (mx === g) hVal = ((b - r) / d + 2) * 60;
+        else hVal = ((r - g) / d + 4) * 60;
+      }
+      return [hVal, sVal, lVal];
     }
-    const tmpA = h('canvas', { width: 24, height: 24 });
-    const tmpB = h('canvas', { width: 6, height: 6 });
-    const tmpC = h('canvas', { width: 3, height: 3 });
+    function hslToRgb(hVal, sVal, lVal) {
+      hVal = ((hVal % 360) + 360) % 360;
+      const c = (1 - Math.abs(2 * lVal - 1)) * sVal;
+      const x = c * (1 - Math.abs((hVal / 60) % 2 - 1));
+      const m = lVal - c / 2;
+      let r = 0, g = 0, b = 0;
+      if (hVal < 60) { r = c; g = x; }
+      else if (hVal < 120) { r = x; g = c; }
+      else if (hVal < 180) { g = c; b = x; }
+      else if (hVal < 240) { g = x; b = c; }
+      else if (hVal < 300) { r = x; b = c; }
+      else { r = c; b = x; }
+      return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+    }
+    function hexToHsl(hex) {
+      if (!hex) return null;
+      const m = String(hex).replace(/^#/, '');
+      if (!/^[0-9a-fA-F]{6}$/.test(m)) return null;
+      return rgbToHsl(parseInt(m.slice(0, 2), 16), parseInt(m.slice(2, 4), 16), parseInt(m.slice(4, 6), 16));
+    }
+    const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+    const rgbaStr = (rgb, a) => 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + a + ')';
 
-    let frontSlot = slotA, bgFor = '';
-    function paintMesh(art) {
-      const url = T.art(art, 160);
-      if (!url || url === bgFor) return;
-      bgFor = url;
-      const fallbackColor = T.color(art);
-      const img = new Image();
-      img.onload = () => {
-        const back = frontSlot === slotA ? slotB : slotA;
+    // Tune raw extracted HSL into Apple Music's rich, legible ambient range (never washed out white or dead black)
+    function tuneBlob(hsl, lLo, lHi, sLo, sHi) {
+      const [hVal, sVal, lVal] = hsl;
+      const mono = sVal < 0.08;
+      const s = mono ? clamp(sVal, 0.04, 0.14) : clamp(sVal * 1.15 + 0.08, sLo, sHi);
+      const l = clamp(lVal * 0.65 + 0.16, lLo, lHi);
+      return hslToRgb(hVal, s, l);
+    }
 
-        // Progressive downsample removes all text, sharp edges and JPEG speckles before upscaling
-        const cA = smoothCtx(tmpA), cB = smoothCtx(tmpB), cC = smoothCtx(tmpC);
-        cA.clearRect(0, 0, 24, 24);
-        cA.drawImage(img, 0, 0, img.width, img.height, 0, 0, 24, 24);
-        cB.clearRect(0, 0, 6, 6);
-        cB.drawImage(tmpA, 0, 0, 24, 24, 0, 0, 6, 6);
-
-        const bc = smoothCtx(back.base);
-        bc.fillStyle = fallbackColor;
-        bc.fillRect(0, 0, 64, 36);
-        bc.drawImage(tmpB, 0, 0, 6, 6, -4, -4, 72, 44);
-
-        // Four silky color orbs from overlapping quadrants, downsampled to 3x3 then feathered radially
-        const crops = [
-          [0, 0, 15, 15],
-          [9, 0, 15, 15],
-          [0, 9, 15, 15],
-          [9, 9, 15, 15],
-        ];
-        back.orbs.forEach((canvas, idx) => {
-          const [sx, sy, sw, sh] = crops[idx];
-          cC.clearRect(0, 0, 3, 3);
-          cC.drawImage(tmpA, sx, sy, sw, sh, 0, 0, 3, 3);
-
-          const ctx = smoothCtx(canvas);
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.clearRect(0, 0, 64, 64);
-          ctx.drawImage(tmpC, 0, 0, 3, 3, 0, 0, 64, 64);
-
-          // Soft radial feather ending strictly inside the 64x64 bounds so edges never show artifacts
-          ctx.globalCompositeOperation = 'destination-in';
-          const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 29);
-          g.addColorStop(0, 'rgba(255,255,255,1)');
-          g.addColorStop(0.55, 'rgba(255,255,255,.45)');
-          g.addColorStop(1, 'rgba(255,255,255,0)');
-          ctx.fillStyle = g;
-          ctx.fillRect(0, 0, 64, 64);
-          ctx.globalCompositeOperation = 'source-over';
+    function paletteFromColors(candidates) {
+      // candidates: [{h, s, l, score}] sorted by score descending
+      const picked = [];
+      for (const c of candidates) {
+        if (picked.length >= 4) break;
+        if (picked.every((p) => hueDist(p.h, c.h) >= 28 || Math.abs(p.l - c.l) >= 0.28)) picked.push(c);
+      }
+      // If cover is monochrome or single-hue, synthesize tasteful analogous harmony around its main tone
+      if (!picked.length) picked.push({ h: 225, s: 0.16, l: 0.28 });
+      const p0 = picked[0];
+      const shifts = [34, -38, 72];
+      while (picked.length < 4) {
+        const idx = picked.length - 1;
+        const sh = shifts[idx % shifts.length];
+        picked.push({
+          h: (p0.h + sh + 360) % 360,
+          s: p0.s < 0.1 ? p0.s : clamp(p0.s * (idx === 1 ? 0.88 : 1.05), 0.22, 0.82),
+          l: clamp(p0.l + (idx === 0 ? 0.08 : idx === 1 ? -0.1 : 0.12), 0.18, 0.56),
         });
+      }
+      const baseH = p0.h, mono = p0.s < 0.08, baseS = mono ? 0.08 : clamp(p0.s * 0.72, 0.22, 0.58);
+      const midHue = (a, b) => (a + (((b - a + 540) % 360) - 180) / 2 + 360) % 360;
+      return {
+        bg0: hslToRgb(baseH, baseS, 0.13),
+        bg1: hslToRgb(midHue(baseH, picked[1].h), mono ? 0.07 : clamp(baseS * 0.85, 0.16, 0.55), 0.16),
+        bg2: hslToRgb(picked[2].h, mono ? 0.06 : clamp(baseS * 0.75, 0.14, 0.48), 0.09),
+        blobs: [
+          tuneBlob([picked[0].h, picked[0].s, picked[0].l], 0.36, 0.54, 0.54, 0.88),
+          tuneBlob([picked[1].h, picked[1].s, picked[1].l], 0.34, 0.52, 0.52, 0.86),
+          tuneBlob([picked[2].h, picked[2].s, picked[2].l], 0.28, 0.46, 0.46, 0.82),
+          tuneBlob([picked[3].h, picked[3].s, picked[3].l], 0.38, 0.54, 0.50, 0.86),
+        ],
+      };
+    }
 
-        back.el.classList.add('on');
-        frontSlot.el.classList.remove('on');
-        frontSlot = back;
+    function paletteFromApi(art) {
+      const list = [];
+      if (art) {
+        for (const [k, w] of [['bgColor', 1.2], ['textColor1', 1.0], ['textColor2', 0.95], ['textColor3', 0.85], ['textColor4', 0.8]]) {
+          const hsl = hexToHsl(art[k]);
+          if (hsl) list.push({ h: hsl[0], s: hsl[1], l: hsl[2], score: w * (0.3 + hsl[1] * 1.4) });
+        }
+      }
+      list.sort((a, b) => b.score - a.score);
+      return paletteFromColors(list);
+    }
+
+    const sampleCanvas = h('canvas', { width: 32, height: 32 });
+    const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+    function extractFromImage(img) {
+      sampleCtx.clearRect(0, 0, 32, 32);
+      sampleCtx.drawImage(img, 0, 0, 32, 32);
+      const data = sampleCtx.getImageData(0, 0, 32, 32).data;
+      // 18 hue bins (20 deg each) + 1 neutral bin
+      const BINS = 18;
+      const bins = Array.from({ length: BINS }, () => ({ w: 0, sinH: 0, cosH: 0, s: 0, l: 0, n: 0 }));
+      let neutralN = 0, neutralL = 0;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const [hVal, sVal, lVal] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+        if (sVal < 0.12) {
+          neutralN++;
+          neutralL += lVal;
+          continue;
+        }
+        // Favor characteristic saturated midtones; down-weight near-black/near-white noise
+        const lFactor = lVal < 0.06 || lVal > 0.94 ? 0.12 : 1 - Math.abs(lVal - 0.5) * 0.95;
+        const weight = (0.2 + sVal * 1.8) * Math.max(0.1, lFactor);
+        const bi = Math.floor(((hVal % 360) + 360) % 360 / (360 / BINS)) % BINS;
+        const b = bins[bi];
+        const rad = hVal * Math.PI / 180;
+        b.w += weight;
+        b.sinH += Math.sin(rad) * weight;
+        b.cosH += Math.cos(rad) * weight;
+        b.s += sVal * weight;
+        b.l += lVal * weight;
+        b.n++;
+      }
+
+      const candidates = [];
+      for (const b of bins) {
+        if (b.n < 6 || b.w <= 0) continue;
+        const avgH = ((Math.atan2(b.sinH, b.cosH) * 180 / Math.PI) + 360) % 360;
+        const avgS = b.s / b.w;
+        const avgL = b.l / b.w;
+        // Balance area presence (sqrt of count) and chroma richness so accents pop without noise winning
+        const score = b.w * (0.45 + avgS * 1.2) / Math.pow(b.n, 0.2);
+        candidates.push({ h: avgH, s: avgS, l: avgL, score });
+      }
+      candidates.sort((a, b) => b.score - a.score);
+      if (!candidates.length && neutralN > 0) {
+        candidates.push({ h: 222, s: 0.07, l: clamp(neutralL / neutralN, 0.18, 0.45), score: 1 });
+      }
+      return paletteFromColors(candidates);
+    }
+
+    function applyPalette(slot, pal) {
+      const st = slot.el.style;
+      st.setProperty('--bg0', rgbaStr(pal.bg0, 1));
+      st.setProperty('--bg1', rgbaStr(pal.bg1, 1));
+      st.setProperty('--bg2', rgbaStr(pal.bg2, 1));
+      const opacities = [[.82, .44, .14], [.78, .40, .12], [.72, .36, .10], [.72, .36, .10]];
+      pal.blobs.forEach((rgb, idx) => {
+        const n = idx + 1, op = opacities[idx];
+        st.setProperty('--c' + n + 'a', rgbaStr(rgb, op[0]));
+        st.setProperty('--c' + n + 'b', rgbaStr(rgb, op[1]));
+        st.setProperty('--c' + n + 'c', rgbaStr(rgb, op[2]));
+      });
+    }
+
+    const paletteCache = new Map();
+    let frontSlot = slotA, bgFor = '';
+    function swapMesh(pal) {
+      const back = frontSlot === slotA ? slotB : slotA;
+      applyPalette(back, pal);
+      back.el.classList.add('on');
+      frontSlot.el.classList.remove('on');
+      frontSlot = back;
+    }
+
+    function paintMesh(art) {
+      const url = T.art(art, 96);
+      const cacheKey = url || (art && art.bgColor) || '';
+      if (!cacheKey || cacheKey === bgFor) return;
+      bgFor = cacheKey;
+      if (paletteCache.has(cacheKey)) { swapMesh(paletteCache.get(cacheKey)); return; }
+
+      // Instant initial palette from Apple's artwork metadata if available, then refined from actual pixels
+      const apiPal = paletteFromApi(art);
+      if (!url) { paletteCache.set(cacheKey, apiPal); swapMesh(apiPal); return; }
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (bgFor !== cacheKey) return;
+        let pal = apiPal;
+        try { pal = extractFromImage(img); } catch (e) { /* CORS fallback: use Apple API colors */ }
+        paletteCache.set(cacheKey, pal);
+        if (paletteCache.size > 40) paletteCache.delete(paletteCache.keys().next().value);
+        swapMesh(pal);
+      };
+      img.onerror = () => {
+        if (bgFor !== cacheKey) return;
+        paletteCache.set(cacheKey, apiPal);
+        swapMesh(apiPal);
       };
       img.src = url;
     }
