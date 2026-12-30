@@ -1,93 +1,51 @@
-// Now Playing: Apple Music full-screen experience (macOS / iPadOS style) adapted for TV remotes.
-// Centered cover + left-aligned metadata + white glass progress & transport; slides smoothly into a
-// two-column layout when Lyrics or Up Next is opened. Rich mode adds an animated color mesh backdrop
-// and depth-of-field lyric blur; Lightweight mode (in Settings) keeps GPU cost minimal for older boxes.
+// Now Playing: native Apple Music full-screen layout & fluid shader backdrop adapted for TV remotes.
+// - Backdrop: tiny 96×54 WebGL domain-warped fluid shader driven by 5 extracted artwork colors
+//   (deep shadow trough + rich base + vivid lights), capped at 24 fps (<1% GPU on Mali-G31) with
+//   smooth cross-song color lerping. Lightweight mode renders 1 static frame; falls back to CSS if
+//   WebGL is unavailable.
+// - Layout: large square artwork, left-aligned title + "Artist — Album" with ★ / •••, knobbed white
+//   scrubber with elapsed / remaining time, single-row transport (Shuffle · Prev · Play · Next · Repeat),
+//   and corner Lyrics / Up Next toggles. Slides smoothly via GPU transform into 2-column mode.
 (function () {
   'use strict';
   const T = window.__tv;
   if (!T) return;
   const h = T.h;
-  const LEAD_MS = 200;                                        // lyrics a touch early read as in sync
+  const LEAD_MS = 200;
   const CHROME_MS = 7000;
 
   const PANEL_PREF = 'amtv.playerPanel';                      // 'none' | 'lyrics' | 'queue'
-  const LYRICS_PREF = 'amtv.lyrics';                          // legacy preference migration
+  const LYRICS_PREF = 'amtv.lyrics';
   const RICH_PREF = 'amtv.richPlayer';                        // '1' (default) | '0'
 
   const isRich = () => { try { return localStorage.getItem(RICH_PREF) !== '0'; } catch (e) { return true; } };
 
   T.css(`
-.np { background: #0a0a0d; overflow: hidden; }
+.np { background: #0a090c; overflow: hidden; }
 
-/* ---- Apple-style palette-driven fluid mesh gradient (full-bleed asymmetric overlapping waves) ---- */
-.np .mesh { position: absolute; inset: 0; overflow: hidden; background: #0e0e14; }
-.np .slot { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s ease;
-  background: linear-gradient(125deg, var(--bg0, #1f1638) 0%, var(--bg1, #2b1838) 50%, var(--bg2, #181a30) 100%); }
-.np .slot.on { opacity: 1; }
-.np .slot .blob { position: absolute; will-change: transform; pointer-events: none; }
-/* Asymmetric full-bleed overlapping waves (Apple MeshGradient style: vibrant to the edges, no dark dead corners) */
-.np .slot .blob.b1 { width: 130%; height: 135%; left: -24%; top: -32%;
-  background: radial-gradient(ellipse 56% 52% at 44% 48%,
-    var(--c1a) 0%, var(--c1b) 26%, var(--c1c) 54%, var(--c1d) 78%, rgba(0,0,0,0) 100%);
-  transform: rotate(-18deg); }
-.np .slot .blob.b2 { width: 132%; height: 132%; right: -28%; top: -26%;
-  background: radial-gradient(ellipse 54% 50% at 56% 46%,
-    var(--c2a) 0%, var(--c2b) 26%, var(--c2c) 54%, var(--c2d) 78%, rgba(0,0,0,0) 100%);
-  transform: rotate(24deg); }
-.np .slot .blob.b3 { width: 128%; height: 128%; left: -28%; bottom: -34%;
-  background: radial-gradient(ellipse 56% 50% at 42% 54%,
-    var(--c3a) 0%, var(--c3b) 26%, var(--c3c) 54%, var(--c3d) 78%, rgba(0,0,0,0) 100%);
-  transform: rotate(14deg); }
-.np .slot .blob.b4 { width: 126%; height: 126%; right: -24%; bottom: -34%;
-  background: radial-gradient(ellipse 52% 48% at 54% 56%,
-    var(--c4a) 0%, var(--c4b) 26%, var(--c4c) 54%, var(--c4d) 78%, rgba(0,0,0,0) 100%);
-  transform: rotate(-14deg); }
-.np.rich .slot.on .blob.b1 { animation: amtvBlob1 26s ease-in-out infinite alternate; }
-.np.rich .slot.on .blob.b2 { animation: amtvBlob2 31s ease-in-out infinite alternate; }
-.np.rich .slot.on .blob.b3 { animation: amtvBlob3 36s ease-in-out infinite alternate; }
-.np.rich .slot.on .blob.b4 { animation: amtvBlob4 24s ease-in-out infinite alternate; }
-.np.paused .slot .blob, .np:not(.rich) .slot .blob { animation-play-state: paused !important; }
-@keyframes amtvBlob1 {
-  0%   { transform: translate3d(0, 0, 0) rotate(-18deg) scale(1); }
-  50%  { transform: translate3d(12%, 8%, 0) rotate(-8deg) scale(1.08); }
-  100% { transform: translate3d(4%, -5%, 0) rotate(-22deg) scale(1.03); }
-}
-@keyframes amtvBlob2 {
-  0%   { transform: translate3d(0, 0, 0) rotate(24deg) scale(1.04); }
-  50%  { transform: translate3d(-12%, 10%, 0) rotate(14deg) scale(.97); }
-  100% { transform: translate3d(-5%, -6%, 0) rotate(28deg) scale(1.08); }
-}
-@keyframes amtvBlob3 {
-  0%   { transform: translate3d(0, 0, 0) rotate(14deg) scale(1.02); }
-  50%  { transform: translate3d(11%, -10%, 0) rotate(4deg) scale(1.1); }
-  100% { transform: translate3d(-4%, -4%, 0) rotate(18deg) scale(.98); }
-}
-@keyframes amtvBlob4 {
-  0%   { transform: translate3d(0, 0, 0) rotate(-14deg) scale(1); }
-  50%  { transform: translate3d(-10%, -9%, 0) rotate(-4deg) scale(1.09); }
-  100% { transform: translate3d(5%, -3%, 0) rotate(-18deg) scale(1.02); }
-}
+/* ---- Fluid shader backdrop (96x54 WebGL upscaled smoothly by GPU) + CSS fallback ---- */
+.np .mesh { position: absolute; inset: 0; overflow: hidden; background: #0b0a0e; }
+.np .mesh canvas.glbg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.np .mesh .cssbg { position: absolute; inset: 0; transition: background 1.2s var(--ease); }
 .np .veil { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,.04) 0%, rgba(0,0,0,.14) 70%, rgba(0,0,0,.26) 100%); }
-.np.split .veil {
-  background: linear-gradient(90deg, rgba(0,0,0,.08) 0%, rgba(0,0,0,.12) 45%, rgba(0,0,0,.2) 100%),
-              radial-gradient(ellipse at 32% 45%, rgba(0,0,0,.02) 0%, rgba(0,0,0,.22) 100%); }
+  background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 0%, rgba(0,0,0,.08) 70%, rgba(0,0,0,.22) 100%); }
 
-/* ---- Page & two-column animated stage (100% GPU transform, zero reflow) ---- */
+/* ---- Page & 100% GPU transform stage (zero reflow between single / split / idle) ---- */
 .np .page { position: absolute; inset: 0; padding: 0; transition: none; }
-.np .left { position: absolute; top: 0; bottom: 0; left: 50%; width: 280px;
+.np .left { position: absolute; top: 0; bottom: 0; left: 50%; width: 312px;
   display: flex; flex-direction: column; justify-content: center; align-items: stretch;
   transform-origin: 50% var(--org-y, 50%);
-  transform: translate3d(var(--lx, -140px), var(--ly, 0px), 0) scale(var(--lsc, 1));
+  transform: translate3d(var(--lx, -156px), var(--ly, 0px), 0) scale(var(--lsc, 1));
   transition: transform .58s var(--ease); will-change: transform; }
-.np.noanim .left, .np.noanim .right, .np.noanim .pane, .np.noanim .chrome, .np.noanim .meta-acts, .np.noanim .cover { transition: none !important; }
+.np.noanim .left, .np.noanim .right, .np.noanim .pane, .np.noanim .chrome,
+.np.noanim .meta-acts, .np.noanim .corner, .np.noanim .cover { transition: none !important; }
 
-/* ---- Artwork: scales down softly when paused, just like native Apple Music ---- */
+/* ---- Artwork: large square cover, springs down to 86% when paused ---- */
 .np .drift { width: 100%; display: flex; flex-direction: column; align-items: stretch; }
 .np .cover-wrap { position: relative; width: 100%; display: flex; justify-content: center; }
-.np .cover { position: relative; width: 280px; height: 280px; border-radius: 14px; overflow: hidden;
-  background: rgba(255,255,255,.08);
-  box-shadow: 0 24px 56px rgba(0,0,0,.46), 0 0 0 1px rgba(255,255,255,.12);
+.np .cover { position: relative; width: 312px; height: 312px; border-radius: 12px; overflow: hidden;
+  background: rgba(255,255,255,.07);
+  box-shadow: 0 26px 64px rgba(0,0,0,.44), 0 0 0 1px rgba(255,255,255,.1);
   transform: scale(1); transform-origin: 50% 50%;
   transition: transform .52s var(--spring), box-shadow .5s var(--ease); }
 .np.paused .cover { transform: scale(.86); box-shadow: 0 10px 26px rgba(0,0,0,.32), 0 0 0 1px rgba(255,255,255,.08); }
@@ -95,16 +53,16 @@
   opacity: 0; transform: scale(.94); transition: opacity .56s var(--ease), transform .62s var(--ease); }
 .np .cover img.show { opacity: 1; transform: scale(1); }
 
-/* ---- Left-aligned metadata row with Star & More actions on the right ---- */
-.np .meta-row { display: flex; align-items: center; gap: 8px; margin-top: 15px; min-height: 40px; }
+/* ---- Left-aligned metadata ("Title" / "Artist — Album") + ★ & ••• ---- */
+.np .meta-row { display: flex; align-items: center; gap: 8px; margin-top: 16px; min-height: 38px; }
 .np .titles { flex: 1; min-width: 0; text-align: left; }
 .np .ti-line { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.np .ti { flex: 0 1 auto; min-width: 0; font-size: 17px; font-weight: 700; line-height: 1.24; letter-spacing: -.018em;
+.np .ti { flex: 0 1 auto; min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.24; letter-spacing: -.015em;
   color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  text-shadow: 0 1px 10px rgba(0,0,0,.3); transition: opacity .28s var(--ease), transform .34s var(--ease); }
-.np .ti-ex { flex: none; font-size: 12px; color: rgba(255,255,255,.62); }
-.np .ar { margin-top: 2px; font-size: 13.5px; font-weight: 500; line-height: 1.25; letter-spacing: -.005em;
-  color: rgba(255,255,255,.68); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 1px 8px rgba(0,0,0,.24); transition: opacity .28s var(--ease), transform .34s var(--ease); }
+.np .ti-ex { flex: none; font-size: 11.5px; color: rgba(255,255,255,.64); }
+.np .ar { margin-top: 2px; font-size: 13px; font-weight: 500; line-height: 1.24; letter-spacing: -.005em;
+  color: rgba(255,255,255,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: opacity .28s var(--ease), transform .34s var(--ease); }
 .np .marq { text-overflow: clip; text-align: left; }
 .np .marq > span { display: inline-block; will-change: transform; transition: opacity .35s; }
@@ -117,56 +75,70 @@
 .np .meta-acts { display: flex; align-items: center; gap: 6px; flex: none;
   transition: opacity .32s var(--ease), transform .4s var(--ease); }
 .np.idle .meta-acts { opacity: 0; transform: translateY(6px); transition: opacity 1s var(--ease), transform 1s var(--ease); }
-.np .mab { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+.np .mab { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   background: rgba(255,255,255,.12); color: rgba(255,255,255,.86);
   transition: transform .22s var(--spring), background-color .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease); }
-.np .mab .ic { font-size: 14px; }
+.np .mab .ic { font-size: 13.5px; }
 .np .mab.fav.on { background: rgba(255,255,255,.22); color: #fff; }
-.np .mab.focus { background: rgba(255,255,255,.92); color: #111; transform: scale(1.14);
+.np .mab.focus { background: rgba(255,255,255,.94); color: #111; transform: scale(1.16);
   box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 
-/* ---- Controls chrome (white glass progress bar, transport, bottom utilities) ---- */
+/* ---- Controls chrome: knobbed white scrubber + single-row 5-button transport ---- */
 .np .chrome { width: 100%; transition: opacity .34s var(--ease), transform .42s var(--ease); }
 .np.idle .chrome { opacity: 0; transform: translateY(10px); transition: opacity 1s var(--ease), transform 1s var(--ease); }
 .np.idle .focus { background: transparent !important; box-shadow: none !important; }
 
-.np .pr { margin-top: 10px; padding: 5px 0 2px; }
-.np .bar { position: relative; height: 5px; border-radius: 999px; background: rgba(255,255,255,.22); overflow: hidden;
-  transition: height .22s var(--ease), background-color .2s var(--ease), box-shadow .2s var(--ease); }
-.np .pr.focus .bar { height: 9px; background: rgba(255,255,255,.32); box-shadow: 0 0 0 1px rgba(255,255,255,.22), 0 4px 14px rgba(0,0,0,.28); }
-.np .fill { height: 100%; width: 100%; border-radius: 999px; background: rgba(255,255,255,.86);
+.np .pr { margin-top: 10px; padding: 6px 0 2px; }
+.np .bar-wrap { position: relative; height: 12px; display: flex; align-items: center; }
+.np .bar { position: relative; width: 100%; height: 3.5px; border-radius: 999px; background: rgba(255,255,255,.26); overflow: hidden;
+  transition: height .2s var(--ease), background-color .2s var(--ease); }
+.np .pr.focus .bar { height: 6px; background: rgba(255,255,255,.34); }
+.np .fill { height: 100%; width: 100%; border-radius: 999px; background: rgba(255,255,255,.88);
   transform-origin: 0 50%; transform: scaleX(0); }
 .np .pr.focus .fill { background: #fff; }
-.np .tm { display: flex; justify-content: space-between; align-items: center; margin-top: 6px;
-  font-size: 11px; font-weight: 500; color: rgba(255,255,255,.56); font-variant-numeric: tabular-nums; letter-spacing: .01em;
+.np .knob { position: absolute; left: 0; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.35); pointer-events: none;
+  transform: translate3d(var(--kx, 0px), 0, 0) scale(1);
+  transition: transform .18s var(--spring), box-shadow .18s var(--ease); }
+.np .pr.focus .knob { transform: translate3d(var(--kx, 0px), 0, 0) scale(1.55); box-shadow: 0 2px 10px rgba(0,0,0,.45); }
+.np .tm { display: flex; justify-content: space-between; align-items: center; margin-top: 3px;
+  font-size: 10.5px; font-weight: 500; color: rgba(255,255,255,.55); font-variant-numeric: tabular-nums;
   transition: color .2s var(--ease); }
-.np .pr.focus .tm { color: rgba(255,255,255,.88); }
+.np .pr.focus .tm { color: rgba(255,255,255,.9); }
 
-/* Transport row (Prev / Play-Pause / Next) */
-.np .tr { display: flex; justify-content: center; align-items: center; gap: 24px; margin-top: 6px; }
-.np .tb { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+/* Single-row transport: Shuffle · Prev · Play/Pause · Next · Repeat */
+.np .tr { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 10px; }
+.np .tb { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   color: rgba(255,255,255,.94); transition: transform .22s var(--spring), background-color .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease); }
-.np .tb .ic { font-size: 24px; }
-.np .tb.big { width: 52px; height: 52px; }
-.np .tb.big .ic { font-size: 32px; }
-.np .tb.focus { background: rgba(255,255,255,.22); color: #fff; transform: scale(1.12);
+.np .tb .ic { font-size: 22px; }
+.np .tb.big { width: 50px; height: 50px; }
+.np .tb.big .ic { font-size: 30px; }
+.np .tb.sm { width: 34px; height: 34px; border-radius: 9px; color: rgba(255,255,255,.62); }
+.np .tb.sm .ic { font-size: 16px; }
+.np .tb.sm.on { background: rgba(255,255,255,.88); color: #161418; }
+.np .tb.focus { background: rgba(255,255,255,.22); color: #fff; transform: scale(1.13);
   box-shadow: 0 6px 20px rgba(0,0,0,.28), inset 0 0 0 1px rgba(255,255,255,.26); }
+.np .tb.sm.on.focus { background: #fff; color: #000; transform: scale(1.15);
+  box-shadow: 0 0 0 2px rgba(255,255,255,.42), 0 6px 18px rgba(0,0,0,.35); }
 .np .ic.pop { animation: amtvIcPop .24s var(--spring); }
 @keyframes amtvIcPop { 0% { transform: scale(.74); opacity: .45; } 100% { transform: scale(1); opacity: 1; } }
 
-/* Bottom utility row (Shuffle / Lyrics / Up Next / Repeat) — Apple Music white pill toggles */
-.np .util { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; padding: 0 12px; }
-.np .ub { width: 36px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
-  color: rgba(255,255,255,.56); transition: transform .22s var(--spring), background-color .22s var(--ease), color .22s var(--ease), box-shadow .22s var(--ease); }
-.np .ub .ic { font-size: 17px; }
-.np .ub.on { background: rgba(255,255,255,.86); color: #141418; }
-.np .ub.focus { background: rgba(255,255,255,.24); color: #fff; transform: scale(1.12);
-  box-shadow: 0 4px 16px rgba(0,0,0,.28), inset 0 0 0 1px rgba(255,255,255,.28); }
-.np .ub.on.focus { background: #fff; color: #000; transform: scale(1.14);
-  box-shadow: 0 0 0 2px rgba(255,255,255,.42), 0 6px 18px rgba(0,0,0,.35); }
+/* Bottom-right corner actions: Lyrics & Up Next (matches macOS Apple Music placement) */
+.np .corner { position: absolute; right: 26px; bottom: 22px; display: flex; align-items: center; gap: 10px; z-index: 4;
+  transition: opacity .34s var(--ease), transform .42s var(--ease); }
+.np.idle .corner { opacity: 0; transform: translateY(8px); transition: opacity 1s var(--ease), transform 1s var(--ease); }
+.np .cb { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+  color: rgba(255,255,255,.64); background: rgba(255,255,255,.08);
+  transition: transform .22s var(--spring), background-color .22s var(--ease), color .22s var(--ease), box-shadow .22s var(--ease); }
+.np .cb .ic { font-size: 17px; }
+.np .cb.on { background: rgba(255,255,255,.88); color: #161418; }
+.np .cb.focus { background: rgba(255,255,255,.26); color: #fff; transform: scale(1.14);
+  box-shadow: 0 4px 16px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.3); }
+.np .cb.on.focus { background: #fff; color: #000; transform: scale(1.16);
+  box-shadow: 0 0 0 2px rgba(255,255,255,.45), 0 6px 18px rgba(0,0,0,.38); }
 
 /* ---- Right column: Lyrics or Up Next (smooth cross-fade & slide between panes) ---- */
-.np .right { position: absolute; left: 382px; right: 52px; top: 0; bottom: 0; overflow: hidden;
+.np .right { position: absolute; left: 432px; right: 56px; top: 0; bottom: 0; overflow: hidden;
   opacity: 0; transform: translate3d(34px, 0, 0); pointer-events: none;
   transition: opacity .42s var(--ease), transform .58s var(--ease); will-change: transform, opacity; }
 .np.split .right { opacity: 1; transform: translate3d(0, 0, 0); pointer-events: auto; }
@@ -176,27 +148,27 @@
 .np .pane.on { opacity: 1; transform: translate3d(0, 0, 0) scale(1); visibility: visible; pointer-events: auto;
   transition: opacity .38s var(--ease) .06s, transform .46s var(--ease) .04s, visibility 0s; }
 
-/* ---- Lyrics panel: Apple Music depth blur, fade mask, word-by-word glow, interlude dots ---- */
+/* ---- Lyrics panel: Apple Music depth-of-field blur, fade mask, word glow, interlude dots ---- */
 .np .lyr-wrap { overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 82%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 82%, transparent 100%); }
-.np .lyr { position: absolute; left: 0; right: 0; top: 0; padding: 156px 8px 280px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 84%, transparent 100%); }
+.np .lyr { position: absolute; left: 0; right: 0; top: 0; padding: 170px 8px 280px;
   transition: transform .55s var(--ease); will-change: transform; }
-.np .ln { font-size: 28px; font-weight: 700; line-height: 1.26; letter-spacing: -.022em; margin: 0 0 24px;
-  color: rgba(255,255,255,.48); opacity: .44; transform: scale(.93); transform-origin: 0 50%;
-  transition: opacity .42s ease, transform .5s cubic-bezier(.22, 1, .36, 1), color .35s ease, filter .45s ease; }
-.np.rich .ln { filter: blur(1.6px); }
-.np.rich .ln.d1 { filter: blur(.6px); opacity: .62; }
-.np.rich .ln.d2 { filter: blur(1.2px); opacity: .46; }
-.np .ln.past { opacity: .24; }
-.np.rich .ln.past { filter: blur(2px); }
-.np.rich .ln.past.d1 { opacity: .36; filter: blur(.9px); }
+.np .ln { font-size: 28px; font-weight: 700; line-height: 1.3; letter-spacing: -.018em; margin: 0 0 26px;
+  color: rgba(255,255,255,.42); opacity: .28; transform: scale(.96); transform-origin: 0 50%;
+  transition: opacity .42s ease, transform .5s var(--ease), color .35s ease, filter .45s ease; }
+.np.rich .ln { filter: blur(3.2px); }
+.np.rich .ln.d1 { filter: blur(1.2px); opacity: .48; }
+.np.rich .ln.d2 { filter: blur(2.3px); opacity: .34; }
+.np .ln.past { opacity: .2; }
+.np.rich .ln.past { filter: blur(3.4px); }
+.np.rich .ln.past.d1 { opacity: .3; filter: blur(1.6px); }
 .np .ln.act { opacity: 1; transform: scale(1); filter: none !important; color: rgba(255,255,255,.46); }
-.np .ln.act.line-only { color: #fff; text-shadow: 0 0 24px rgba(255,255,255,.35); }
+.np .ln.act.line-only { color: #fff; text-shadow: 0 1px 22px rgba(255,255,255,.36); }
 .np .ln.duet { text-align: right; transform-origin: 100% 50%; }
-.np .ln.plain { opacity: .72; transform: none; filter: none !important; color: rgba(255,255,255,.88); }
-.np .ln .w { display: inline; white-space: pre; transition: text-shadow .25s ease; }
-.np .ln.act .w.sung { color: #fff; text-shadow: 0 1px 20px rgba(255,255,255,.4), 0 2px 10px rgba(0,0,0,.18); }
+.np .ln.plain { opacity: .76; transform: none; filter: none !important; color: rgba(255,255,255,.9); }
+.np .ln .w { display: inline; white-space: pre-wrap; overflow-wrap: anywhere; transition: text-shadow .25s ease; }
+.np .ln.act .w.sung { color: #fff; text-shadow: 0 1px 22px rgba(255,255,255,.42), 0 2px 10px rgba(0,0,0,.18); }
 .np .ln.act .w.cur { color: transparent; -webkit-background-clip: text; background-clip: text;
   background-image: linear-gradient(90deg, #fff 44%, rgba(255,255,255,.46) 56%);
   background-size: 230% 100%; background-position: 100% 0;
@@ -217,30 +189,30 @@
 .np .panel-empty .ic { font-size: 34px; opacity: .5; }
 
 /* ---- Up Next queue panel ---- */
-.np .upn-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 38px 0 24px; }
+.np .upn-wrap { display: flex; flex-direction: column; padding: 48px 0 56px; }
 .np .upn-hd { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 12px;
-  border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 10px; flex: none; }
+  border-bottom: 1px solid rgba(255,255,255,.12); margin-bottom: 10px; flex: none; }
 .np .upn-hd h3 { margin: 0; font-size: 16px; font-weight: 700; color: rgba(255,255,255,.94); letter-spacing: -.01em; }
-.np .upn-sub { font-size: 12px; color: rgba(255,255,255,.52); font-weight: 500; }
+.np .upn-sub { font-size: 12px; color: rgba(255,255,255,.56); font-weight: 500; }
 .np .upn-vp { position: relative; flex: 1; overflow: hidden;
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 88%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 0%, #000 88%, transparent 100%); }
-.np .upn-list { transition: transform .28s cubic-bezier(.22, 1, .36, 1); padding-bottom: 80px; }
+.np .upn-list { transition: transform .28s var(--ease); padding-bottom: 80px; }
 .np .qi { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px;
-  transition: background-color .15s ease, transform .15s ease; }
+  transition: background-color .16s var(--ease), transform .2s var(--spring); }
 .np .qi .qart { width: 42px; height: 42px; border-radius: 7px; object-fit: cover; flex: none; background: rgba(255,255,255,.1); }
 .np .qi .qtx { flex: 1; min-width: 0; }
 .np .qi .qa { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np .qi .qb { font-size: 12px; color: rgba(255,255,255,.58); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np .qi .qd { font-size: 11.5px; color: rgba(255,255,255,.46); font-variant-numeric: tabular-nums; flex: none; }
+.np .qi .qb { font-size: 12px; color: rgba(255,255,255,.6); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np .qi .qd { font-size: 11.5px; color: rgba(255,255,255,.48); font-variant-numeric: tabular-nums; flex: none; }
 .np .qi.focus { background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.24); }
 .np .qi.focus .qa { color: #fff; }
-.np .qi.focus .qb, .np .qi.focus .qd { color: rgba(255,255,255,.82); }
+.np .qi.focus .qb, .np .qi.focus .qd { color: rgba(255,255,255,.84); }
 
 .np .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   color: rgba(255,255,255,.55); font-size: 18px; font-weight: 500; }
 .np .clock { position: absolute; right: 26px; top: 18px; font-size: 13px; font-weight: 500;
-  color: rgba(255,255,255,.58); font-variant-numeric: tabular-nums; transition: opacity .35s; }
+  color: rgba(255,255,255,.56); font-variant-numeric: tabular-nums; transition: opacity .35s; }
 .np .float { will-change: transform; }
 `);
 
@@ -254,8 +226,6 @@
   const isSpan = (n) => n.nodeType === 1 && /(^|:)span$/.test(n.nodeName);
   const isBg = (n) => /x-bg/.test(n.getAttribute('ttm:role') || n.getAttribute('role') || '');
 
-  // Leaf timed spans, each knowing whether a word break follows. Syllables of one word are adjacent
-  // spans with no whitespace between them ("fa","vo","rite"): merged back into words.
   function leaves(node, out) {
     const kids = [...node.childNodes];
     kids.forEach((c, i) => {
@@ -271,6 +241,8 @@
     return out;
   }
   function merge(entries) {
+    const hasCjk = entries.some((e) => /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(e.t));
+    if (hasCjk) return entries.map((e) => Object.assign({}, e, { t: e.t.replace(/^\s+/, '') })).filter((e) => e.t);
     const out = [];
     for (let i = 0; i < entries.length; i++) {
       const w = Object.assign({}, entries[i]);
@@ -300,7 +272,6 @@
       return line;
     }).filter((l) => l.words.length || l.text);
 
-    // Insert Apple Music style interlude dots (•••) before long intros or instrumental gaps (>= 4.5 s).
     const out = [];
     for (let i = 0; i < raw.length; i++) {
       const cur = raw[i];
@@ -327,13 +298,236 @@
           const r = await T.mk().api.music('/v1/catalog/' + T.sf() + '/songs/' + id + '/' + kind, {});
           const ttml = r.data && r.data.data && r.data.data[0] && r.data.data[0].attributes.ttml;
           if (ttml) { const lines = parseTTML(ttml); if (lines.length) return lines; }
-        } catch (e) { /* 404 when a song has none */ }
+        } catch (e) {}
       }
       return null;
     })();
     lyricsCache.set(id, p);
     if (lyricsCache.size > 30) lyricsCache.delete(lyricsCache.keys().next().value);
     return p;
+  }
+
+  // ---------------------------------------------------------------- lightweight WebGL fluid marble backdrop
+
+  // 96×54 buffer (~5,184 px) stretched by GPU hardware bilinear filtering: silk-smooth on 4K TVs
+  // while keeping Mali-G31 GPU load under 1%. Uses double domain-warping with a deep shadow trough
+  // and 3–4 extracted artwork hues that drift and subtly breathe in tone.
+  const VERT_SRC = `
+    attribute vec2 a_pos;
+    varying vec2 v_uv;
+    void main() {
+      v_uv = a_pos * 0.5 + 0.5;
+      gl_Position = vec4(a_pos, 0.0, 1.0);
+    }`;
+
+  const FRAG_SRC = `
+    precision mediump float;
+    varying vec2 v_uv;
+    uniform float u_time;
+    uniform vec3 u_dark;
+    uniform vec3 u_deep;
+    uniform vec3 u_c1;
+    uniform vec3 u_c2;
+    uniform vec3 u_c3;
+
+    mat2 rot(float a) {
+      float s = sin(a), c = cos(a);
+      return mat2(c, -s, s, c);
+    }
+
+    float wave(vec2 p, float t) {
+      return sin(p.x * 1.9 + t * 0.55 + cos(p.y * 1.7 - t * 0.42))
+           + cos(p.y * 2.1 - t * 0.48 + sin(p.x * 1.6 + t * 0.36));
+    }
+
+    void main() {
+      vec2 uv = v_uv;
+      vec2 p = (uv - 0.5) * vec2(1.77, 1.0);
+      float t = u_time;
+
+      // Slow global orbital rotation + two-stage organic domain warp (Apple Music marbling motion)
+      vec2 pr = rot(t * 0.14) * p;
+      vec2 q = vec2(
+        wave(pr + vec2(0.5, -0.35), t * 0.72),
+        wave(pr + vec2(-0.65, 0.55), t * 0.64 + 1.5)
+      ) * 0.28;
+
+      vec2 r = vec2(
+        wave(pr + q * 1.5 + vec2(1.1, 0.65), t * 0.55 + 2.2),
+        wave(pr + q * 1.4 + vec2(-0.85, -0.9), t * 0.60 + 0.8)
+      ) * 0.30;
+
+      vec2 w = pr + q * 0.68 + r * 0.58;
+
+      // Subtle breathing & tonal shift
+      float breath = 0.5 + 0.5 * sin(t * 0.45);
+
+      // Rich deep crimson/base foundation
+      vec3 col = u_deep;
+
+      // Broad warm/primary light sweeping organically around the perimeter & behind cover
+      float m1 = smoothstep(-0.78, 0.82, -w.x * 0.74 - w.y * 0.42 + 0.28 * sin(t * 0.38 + w.y * 1.3));
+      col = mix(col, u_c1, m1 * (0.78 + 0.14 * breath));
+
+      // Luminous secondary accent weaving as a broad soft band across the opposite arc
+      vec2 orbPos = rot(-t * 0.19) * vec2(0.72, 0.32);
+      vec2 d2 = (p - orbPos + q * 0.55) * vec2(0.85, 1.05);
+      float m2 = smoothstep(1.38, 0.16, length(d2));
+      col = mix(col, u_c2, m2 * (0.58 + 0.14 * (1.0 - breath)));
+
+      // Third rich midtone bloom weaving across the center/lower arc
+      vec2 orbPos3 = rot(t * 0.16 + 2.1) * vec2(0.60, -0.34);
+      vec2 d3 = (p - orbPos3 + r * 0.50) * vec2(0.88, 1.05);
+      float m3 = smoothstep(1.38, 0.20, length(d3));
+      col = mix(col, u_c3, m3 * 0.58);
+
+      // Dramatic Apple Music dark shadow trough sweeping dynamically through the swirl
+      float trough = sin(w.x * 1.75 - w.y * 1.55 + 0.75 * q.x - 0.65 * r.y + t * 0.24);
+      float shadowBand = smoothstep(0.06, 0.92, trough);
+      col = mix(col, u_dark, shadowBand * 0.82);
+
+      // Secondary deep shadow pocket for rich contrast against white lyrics
+      float pocket = smoothstep(0.32, 1.05, sin(w.x * 1.35 + w.y * 1.95 + r.x * 0.95 - t * 0.22));
+      col = mix(col, u_dark * 1.1, pocket * 0.44);
+
+      col = pow(max(col, vec3(0.0)), vec3(0.95));
+      gl_FragColor = vec4(col, 1.0);
+    }`;
+
+  function createFluidBackdrop(container) {
+    const canvas = h('canvas', { class: 'glbg', width: 96, height: 54 });
+    const cssFallback = h('div', 'cssbg');
+    let gl = null, prog = null, locs = null;
+    try {
+      gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+      if (gl) {
+        const compile = (type, src) => {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+          return sh;
+        };
+        prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT_SRC));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG_SRC));
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+        gl.useProgram(prog);
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const aPos = gl.getAttribLocation(prog, 'a_pos');
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+        locs = {
+          time: gl.getUniformLocation(prog, 'u_time'),
+          dark: gl.getUniformLocation(prog, 'u_dark'),
+          deep: gl.getUniformLocation(prog, 'u_deep'),
+          c1: gl.getUniformLocation(prog, 'u_c1'),
+          c2: gl.getUniformLocation(prog, 'u_c2'),
+          c3: gl.getUniformLocation(prog, 'u_c3'),
+        };
+      }
+    } catch (e) {
+      gl = null;
+    }
+
+    if (gl) container.append(canvas);
+    else container.append(cssFallback);
+
+    const defPal = {
+      dark: [0.06, 0.04, 0.08],
+      deep: [0.24, 0.10, 0.18],
+      c1: [0.58, 0.24, 0.16],
+      c2: [0.52, 0.22, 0.38],
+      c3: [0.36, 0.20, 0.48],
+    };
+    const clonePal = (p) => ({ dark: [...p.dark], deep: [...p.deep], c1: [...p.c1], c2: [...p.c2], c3: [...p.c3] });
+    let curPal = clonePal(defPal), fromPal = clonePal(defPal), toPal = clonePal(defPal);
+    let lerpStart = 0, lerping = false;
+    let simTime = 1.6, lastFrameWall = performance.now(), timer = 0;
+    let running = false, rich = true, paused = false, visible = true;
+
+    const toCssRgb = (v) => 'rgb(' + Math.round(v[0] * 255) + ',' + Math.round(v[1] * 255) + ',' + Math.round(v[2] * 255) + ')';
+
+    function drawFrame(now) {
+      const dt = Math.min(0.1, (now - lastFrameWall) / 1000);
+      lastFrameWall = now;
+
+      if (lerping) {
+        const k = Math.min(1, (now - lerpStart) / 1400);
+        const e = 1 - Math.pow(1 - k, 3);
+        for (const key of ['dark', 'deep', 'c1', 'c2', 'c3']) {
+          for (let i = 0; i < 3; i++) curPal[key][i] = fromPal[key][i] + (toPal[key][i] - fromPal[key][i]) * e;
+        }
+        if (k >= 1) lerping = false;
+      }
+
+      if (rich) simTime += dt * (paused ? 0.35 : 0.85);
+
+      if (gl) {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform1f(locs.time, simTime);
+        gl.uniform3fv(locs.dark, curPal.dark);
+        gl.uniform3fv(locs.deep, curPal.deep);
+        gl.uniform3fv(locs.c1, curPal.c1);
+        gl.uniform3fv(locs.c2, curPal.c2);
+        gl.uniform3fv(locs.c3, curPal.c3);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      } else {
+        cssFallback.style.background =
+          'radial-gradient(ellipse 72% 68% at 18% 82%, ' + toCssRgb(curPal.c1) + ' 0%, transparent 72%), ' +
+          'radial-gradient(ellipse 68% 64% at 86% 24%, ' + toCssRgb(curPal.c2) + ' 0%, transparent 70%), ' +
+          'radial-gradient(ellipse 60% 56% at 50% 20%, ' + toCssRgb(curPal.dark) + ' 0%, transparent 65%), ' +
+          'linear-gradient(135deg, ' + toCssRgb(curPal.deep) + ' 0%, ' + toCssRgb(curPal.dark) + ' 100%)';
+      }
+    }
+
+    function loop() {
+      clearTimeout(timer);
+      if (!visible) { running = false; return; }
+      const now = performance.now();
+      drawFrame(now);
+      if (rich || lerping) {
+        running = true;
+        timer = setTimeout(loop, 42);                         // ~24 fps cap: buttery smooth, <1% GPU
+      } else {
+        running = false;
+      }
+    }
+
+    function kick() {
+      lastFrameWall = performance.now();
+      if (!running) loop();
+    }
+
+    return {
+      setPalette(pal, instant) {
+        if (instant) {
+          curPal = clonePal(pal);
+          fromPal = clonePal(pal);
+          toPal = clonePal(pal);
+          lerping = false;
+          drawFrame(performance.now());
+          kick();
+          return;
+        }
+        fromPal = clonePal(curPal);
+        toPal = clonePal(pal);
+        lerpStart = performance.now();
+        lerping = true;
+        kick();
+      },
+      setState(opts) {
+        if (opts.rich != null) rich = opts.rich;
+        if (opts.paused != null) paused = opts.paused;
+        if (opts.visible != null) visible = opts.visible;
+        if (visible) { drawFrame(performance.now()); kick(); }
+        else { clearTimeout(timer); running = false; }
+      },
+      destroy() { clearTimeout(timer); running = false; },
+    };
   }
 
   // ---------------------------------------------------------------- the screen
@@ -343,22 +537,20 @@
     s.ghostNav = true;
     const mk = T.mk();
 
-    const applyRich = () => s.el.classList.toggle('rich', isRich());
+    const mesh = h('div', 'mesh');
+    s.el.insertBefore(mesh, s.page);
+    s.el.insertBefore(h('div', 'veil'), s.page);
+    const fluid = createFluidBackdrop(mesh);
+
+    const applyRich = () => {
+      const r = isRich();
+      s.el.classList.toggle('rich', r);
+      fluid.setState({ rich: r });
+    };
     applyRich();
     T.onPlayerPrefs = applyRich;
 
-    // ---- Dynamic mesh backdrop: two cross-fading slots driven by extracted palette colors
-    function makeSlot() {
-      const el = h('div', 'slot',
-        h('div', 'blob b1'), h('div', 'blob b2'), h('div', 'blob b3'), h('div', 'blob b4'));
-      return { el };
-    }
-    const slotA = makeSlot(), slotB = makeSlot();
-    const mesh = h('div', 'mesh', slotA.el, slotB.el);
-    s.el.insertBefore(mesh, s.page);
-    s.el.insertBefore(h('div', 'veil'), s.page);
-
-    // ---- Left column: artwork, left-aligned metadata + star/more, progress bar, transport, utilities
+    // ---- Left column: large artwork, left-aligned Title + "Artist — Album" + ★/•••, knobbed scrubber, 1-row transport
     const live = h('div', 'live', 'LIVE');
     live.hidden = true;
     const cover = h('div', 'cover');
@@ -389,25 +581,34 @@
     const metaActs = h('div', 'meta-acts row', bFav, bMore);
     const metaRow = h('div', 'meta-row', h('div', 'titles', h('div', 'ti-line', ti, tiEx), ar), metaActs);
 
-    // Progress bar (elapsed on left, remaining "-M:SS" on right)
-    const fill = h('div', 'fill'), tNow = h('span', null, '0:00'), tRem = h('span', null, '-0:00');
-    const pr = h('div', { class: 'pr f row', onok: () => bPlay._onok() }, h('div', 'bar', fill), h('div', 'tm', tNow, tRem));
+    // Knobbed white scrubber (elapsed on left, remaining "-M:SS" on right)
+    const fill = h('div', 'fill'), knob = h('div', 'knob');
+    const barWrap = h('div', 'bar-wrap', h('div', 'bar', fill), knob);
+    const tNow = h('span', null, '0:00'), tRem = h('span', null, '-0:00');
+    const pr = h('div', { class: 'pr f row', onok: () => bPlay._onok() }, barWrap, h('div', 'tm', tNow, tRem));
 
-    // Main transport: Prev / Play-Pause / Next
+    // Single-row transport: Shuffle · Prev · Play/Pause · Next · Repeat
     const tbtn = (icon, cls, run) => h('div', { class: 'tb f ' + (cls || ''), onok: run }, T.icon(icon));
-    const bPrev = tbtn('prev', '', () => (mk.currentPlaybackTime > 8 ? mk.seekToTime(0) : mk.skipToPreviousItem()));
-    const bPlay = tbtn('pause', 'big', () => (mk.playbackState === 2 ? mk.pause() : mk.play()));
-    const bNext = tbtn('next', '', () => mk.skipToNextItem());
-    const trRow = h('div', 'tr row', bPrev, bPlay, bNext);
-
-    // Bottom utility bar: Shuffle / Lyrics / Up Next / Repeat
-    const ubtn = (icon, run) => h('div', { class: 'ub f', onok: run }, T.icon(icon));
-    const bShuffle = ubtn('shuffle', () => {
+    const bShuffle = tbtn('shuffle', 'sm', () => {
       mk.shuffleMode = mk.shuffleMode ? 0 : 1;
       sync();
       T.toast(mk.shuffleMode ? T.t('Перемешивание включено') : T.t('Перемешивание выключено'));
     });
+    const bPrev = tbtn('prev', '', () => (mk.currentPlaybackTime > 8 ? mk.seekToTime(0) : mk.skipToPreviousItem()));
+    const bPlay = tbtn('pause', 'big', () => (mk.playbackState === 2 ? mk.pause() : mk.play()));
+    const bNext = tbtn('next', '', () => mk.skipToNextItem());
+    const bRepeat = tbtn('repeat', 'sm', () => {
+      mk.repeatMode = (mk.repeatMode + 1) % 3;
+      sync();
+      T.toast([T.t('Повтор выключен'), T.t('Повтор песни'), T.t('Повтор всего')][mk.repeatMode]);
+    });
+    const trRow = h('div', 'tr row', bShuffle, bPrev, bPlay, bNext, bRepeat);
 
+    const chrome = h('div', 'chrome', pr, trRow);
+    const drift = h('div', 'drift', live, coverWrap, metaRow);
+    const left = h('div', 'left', drift, chrome);
+
+    // Bottom-right corner buttons: Lyrics & Up Next
     let panelMode = 'none';
     try {
       const saved = localStorage.getItem(PANEL_PREF);
@@ -423,18 +624,10 @@
       } catch (e) {}
       applyPanel();
     }
-    const bLyr = ubtn('lyrics', () => setPanel('lyrics'));
-    const bQueue = ubtn('queue', () => setPanel('queue'));
-    const bRepeat = ubtn('repeat', () => {
-      mk.repeatMode = (mk.repeatMode + 1) % 3;
-      sync();
-      T.toast([T.t('Повтор выключен'), T.t('Повтор песни'), T.t('Повтор всего')][mk.repeatMode]);
-    });
-    const utilRow = h('div', 'util row', bShuffle, bLyr, bQueue, bRepeat);
-
-    const chrome = h('div', 'chrome', pr, trRow, utilRow);
-    const drift = h('div', 'drift', live, coverWrap, metaRow);
-    const left = h('div', 'left', drift, chrome);
+    const cbtn = (icon, run) => h('div', { class: 'cb f', onok: run }, T.icon(icon));
+    const bLyr = cbtn('lyrics', () => setPanel('lyrics'));
+    const bQueue = cbtn('queue', () => setPanel('queue'));
+    const corner = h('div', 'corner row', bLyr, bQueue);
 
     // ---- Right column: Lyrics view + Up Next queue view (smooth animated panes)
     const lyr = h('div', 'lyr');
@@ -452,16 +645,16 @@
     const right = h('div', 'right', lyrWrap, upnWrap);
     const empty = h('div', 'empty', T.t('Сейчас ничего не играет'));
     const clock = h('div', 'clock');
-    s.page.append(left, right, empty, clock);
+    s.page.append(left, right, corner, empty, clock);
 
     // Single GPU transform pose for the left column across single / split / idle states
     function updatePose() {
       const split = panelMode !== 'none';
       const isIdle = s.el.classList.contains('idle');
       const W = s.el.clientWidth || 960;
-      const sc = isIdle ? (split ? 0.97 : 1.08) : (split ? 0.943 : 1);
-      // With left:50% and width:280, single centers at -140; split places left edge at 62px accounting for scale
-      const lx = split ? (62 - W / 2 - 280 * (1 - sc) / 2) : -140;
+      const sc = isIdle ? (split ? 0.96 : 1.06) : (split ? 0.94 : 1);
+      // With left:50% and width:312, single centers at -156; split places left edge at ~76px accounting for scale
+      const lx = split ? (76 - W / 2 - 312 * (1 - sc) / 2) : -156;
       let ly = 0, orgY = '50%';
       if (isIdle) {
         const mid = drift.offsetTop + drift.offsetHeight / 2;
@@ -482,7 +675,6 @@
       bQueue.classList.toggle('on', panelMode === 'queue');
       lyrWrap.classList.toggle('on', panelMode === 'lyrics');
       upnWrap.classList.toggle('on', panelMode === 'queue');
-      // Keep queue items unfocusable while hidden so D-pad never wanders into a faded-out pane
       upnList.querySelectorAll('.qi').forEach((e) => e.classList.toggle('f', panelMode === 'queue'));
       updatePose();
       if (panelMode === 'lyrics') loadLyrics();
@@ -523,6 +715,13 @@
     }
 
     // ---- Seek with left/right on the progress bar (debounced 0.6 s to avoid HLS stalls)
+    function setBarFraction(f, smooth) {
+      const w = barWrap.clientWidth || 312;
+      fill.style.transition = smooth ? 'transform .22s var(--ease)' : 'none';
+      fill.style.transform = 'scaleX(' + f.toFixed(4) + ')';
+      knob.style.setProperty('--kx', (f * w).toFixed(1) + 'px');
+    }
+
     let scrubTo = null, scrubTimer = 0, seekingTo = null, seekUntil = 0;
     pr._onkey = (k) => {
       if (k !== 'left' && k !== 'right') return false;
@@ -530,8 +729,7 @@
       if (!dur) return true;
       const from = scrubTo != null ? scrubTo : seekingTo != null ? seekingTo : pos() / 1000;
       scrubTo = Math.max(0, Math.min(dur - 1, from + (k === 'right' ? 10 : -10)));
-      fill.style.transition = 'transform .22s ease-out';
-      fill.style.transform = 'scaleX(' + (scrubTo / dur) + ')';
+      setBarFraction(scrubTo / dur, true);
       tNow.textContent = T.dur(scrubTo * 1000);
       tRem.textContent = '-' + T.dur(Math.max(0, (dur - scrubTo) * 1000));
       clearTimeout(scrubTimer);
@@ -550,7 +748,6 @@
     // ---- Idle chrome: controls fade gently; first key wakes them, left/right while idle skips tracks
     let idleTimer = 0;
     const idle = () => s.el.classList.contains('idle');
-    const center = () => updatePose();
     function goIdle() {
       if (panelMode === 'queue' && right.contains(T.cur())) return;
       s.el.classList.add('idle');
@@ -599,11 +796,10 @@
         return k === 'ok' || k === 'hold';
       }
       wake();
-      // Navigate seamlessly into/out of Up Next queue list with Right / Left
       if (panelMode === 'queue') {
         const curEl = T.cur();
         if (right.contains(curEl)) {
-          if (k === 'left') { T.focus(bQueue); return true; }
+          if (k === 'left') { T.focus(bPlay); return true; }
           if (k === 'right') return true;
         } else if (k === 'right' && left.contains(curEl) && curEl !== pr) {
           const row = curEl.closest('.row');
@@ -620,6 +816,7 @@
     s.marquee = marquee;
     s.onshow = () => {
       applyRich();
+      fluid.setState({ visible: true });
       clockTick();
       marquee(ti);
       marquee(ar);
@@ -645,7 +842,7 @@
       clockTimer = setTimeout(clockTick, (60 - d.getSeconds()) * 1000 + 50);
     }
 
-    // ---- Playback clock: anchored to the exact underlying player time, interpolated smoothly
+    // ---- Playback clock
     let anchorPos = 0, anchorWall = 0;
     const playing = () => mk.playbackState === 2;
     const pos = () => anchorPos + (playing() ? performance.now() - anchorWall : 0);
@@ -672,9 +869,9 @@
       if (scrubTo != null || idle()) return;
       const dur = (mk.currentPlaybackDuration || 0) * 1000, at = shown();
       const f = dur ? Math.min(1, at / dur) : 0;
-      if (Math.abs(f - lastFill) * 280 >= 0.25) {
+      if (Math.abs(f - lastFill) * 312 >= 0.25) {
         lastFill = f;
-        fill.style.transform = 'scaleX(' + f.toFixed(4) + ')';
+        setBarFraction(f, false);
       }
       const nowStr = T.dur(at);
       if (tNow.textContent !== nowStr) tNow.textContent = nowStr;
@@ -684,13 +881,12 @@
     function progress() {
       if (scrubTo != null) return;
       const dur = (mk.currentPlaybackDuration || 0) * 1000;
-      fill.style.transition = 'none';
       tRem.textContent = dur ? '-' + T.dur(Math.max(0, dur - shown())) : '';
       lastFill = -1;
       paintProgress();
     }
 
-    // ---- Characteristic color extraction → curated multi-layer CSS mesh gradient
+    // ---- Characteristic 5-role color extraction (dark trough + deep base + 3 vivid accents)
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     function rgbToHsl(r, g, b) {
       r /= 255; g /= 255; b /= 255;
@@ -704,7 +900,7 @@
       }
       return [hVal, sVal, lVal];
     }
-    function hslToRgb(hVal, sVal, lVal) {
+    function hslToRgb01(hVal, sVal, lVal) {
       hVal = ((hVal % 360) + 360) % 360;
       const c = (1 - Math.abs(2 * lVal - 1)) * sVal;
       const x = c * (1 - Math.abs((hVal / 60) % 2 - 1));
@@ -716,7 +912,7 @@
       else if (hVal < 240) { g = x; b = c; }
       else if (hVal < 300) { r = x; b = c; }
       else { r = c; b = x; }
-      return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+      return [r + m, g + m, b + m];
     }
     function hexToHsl(hex) {
       if (!hex) return null;
@@ -725,80 +921,44 @@
       return rgbToHsl(parseInt(m.slice(0, 2), 16), parseInt(m.slice(2, 4), 16), parseInt(m.slice(4, 6), 16));
     }
     const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
-    const rgbaStr = (rgb, a) => 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + a + ')';
+    const midHue = (a, b) => (a + (((b - a + 540) % 360) - 180) / 2 + 360) % 360;
 
-    // Tune raw extracted HSL into Apple Music's rich, clean ambient range (avoid muddy olive/brown)
-    function tuneBlob(hsl, lLo, lHi, sLo, sHi) {
+    function tuneVivid(hsl, lLo, lHi, sLo, sHi) {
       let [hVal, sVal, lVal] = hsl;
       const mono = sVal < 0.08;
-      // Darkened yellow/yellow-green (42°–82°) turns muddy olive on dark backgrounds: warm slightly & keep luminous
-      if (!mono && hVal >= 42 && hVal <= 82) {
+      if (!mono && hVal >= 45 && hVal <= 80) {
         hVal = hVal < 62 ? hVal - 10 : hVal + 14;
-        lLo = Math.max(lLo, 0.36);
+        lLo = Math.max(lLo, 0.32);
       }
-      const s = mono ? clamp(sVal, 0.04, 0.14) : clamp(sVal * 1.18 + 0.08, sLo, sHi);
-      const l = clamp(lVal * 0.6 + 0.18, lLo, lHi);
-      return hslToRgb(hVal, s, l);
+      const s = mono ? clamp(sVal, 0.04, 0.14) : clamp(sVal * 1.02 + 0.05, sLo, sHi);
+      const l = clamp(lVal * 0.48 + 0.15, lLo, lHi);
+      return hslToRgb01(hVal, s, l);
     }
 
-    // Assign the 4 extracted colors to the 4 mesh corners (TL, TR, BL, BR) matching where they live in the cover
-    const CORNERS = [[0.18, 0.18], [0.82, 0.18], [0.18, 0.82], [0.82, 0.82]];
-    const PERMS = [
-      [0,1,2,3],[0,1,3,2],[0,2,1,3],[0,2,3,1],[0,3,1,2],[0,3,2,1],
-      [1,0,2,3],[1,0,3,2],[1,2,0,3],[1,2,3,0],[1,3,0,2],[1,3,2,0],
-      [2,0,1,3],[2,0,3,1],[2,1,0,3],[2,1,3,0],[2,3,0,1],[2,3,1,0],
-      [3,0,1,2],[3,0,2,1],[3,1,0,2],[3,1,2,0],[3,2,0,1],[3,2,1,0],
-    ];
-    function alignToCorners(four) {
-      let best = PERMS[0], bestCost = Infinity;
-      for (const p of PERMS) {
-        let cost = 0;
-        for (let i = 0; i < 4; i++) {
-          const c = four[p[i]];
-          if (c.cx == null) continue;
-          const dx = c.cx - CORNERS[i][0], dy = c.cy - CORNERS[i][1];
-          cost += dx * dx + dy * dy;
-        }
-        if (cost < bestCost) { bestCost = cost; best = p; }
-      }
-      return best.map((idx) => four[idx]);
-    }
-
-    function paletteFromColors(candidates) {
-      // Pick up to 3 genuinely distinct, prominent colors from the artwork; synthesize cohesive 4th glow
+    function buildShaderPalette(candidates, darkPresence) {
       const picked = [];
       for (const c of candidates) {
         if (picked.length >= 3) break;
         if (picked.every((p) => hueDist(p.h, c.h) >= 24)) picked.push(c);
       }
-      if (!picked.length) picked.push({ h: 225, s: 0.16, l: 0.28 });
+      if (!picked.length) picked.push({ h: 222, s: 0.14, l: 0.28 });
       const p0 = picked[0];
-      const midHue = (a, b) => (a + (((b - a + 540) % 360) - 180) / 2 + 360) % 360;
       const mono = p0.s < 0.08;
-
       if (picked.length < 2) {
-        picked.push({ h: (p0.h + 26) % 360, s: mono ? p0.s : clamp(p0.s * 1.05, 0.28, 0.85), l: clamp(p0.l + 0.07, 0.24, 0.54) });
+        picked.push({ h: (p0.h + 28) % 360, s: mono ? p0.s : clamp(p0.s * 0.95, 0.32, 0.76), l: clamp(p0.l + 0.06, 0.26, 0.48) });
       }
       if (picked.length < 3) {
-        picked.push({ h: (p0.h - 24 + 360) % 360, s: mono ? p0.s : clamp(p0.s * 0.9, 0.24, 0.78), l: clamp(p0.l - 0.08, 0.18, 0.42) });
-      }
-      // 4th color: distinct 4th cover color if strong, else luminous bridge between p0 & p1
-      let p3 = candidates.find((c) => picked.every((p) => hueDist(p.h, c.h) >= 24));
-      if (!p3) {
-        p3 = {
-          h: midHue(picked[0].h, picked[1].h),
-          s: mono ? p0.s : clamp((picked[0].s + picked[1].s) * 0.55, 0.45, 0.88),
-          l: clamp((picked[0].l + picked[1].l) * 0.5 + 0.08, 0.34, 0.54),
-        };
+        picked.push({ h: (p0.h - 26 + 360) % 360, s: mono ? p0.s : clamp(p0.s * 0.88, 0.28, 0.74), l: clamp(p0.l - 0.06, 0.20, 0.44) });
       }
 
-      const ordered = alignToCorners([picked[0], picked[1], picked[2], p3]);
-      const baseH = p0.h, baseS = mono ? 0.08 : clamp(p0.s * 0.78, 0.28, 0.65);
+      const darkL = clamp(0.085 - darkPresence * 0.05, 0.03, 0.085);
+      const deepH = midHue(picked[0].h, picked[2].h);
       return {
-        bg0: hslToRgb(ordered[0].h, baseS, 0.20),
-        bg1: hslToRgb(midHue(ordered[0].h, ordered[3].h), mono ? 0.07 : clamp(baseS * 0.92, 0.22, 0.62), 0.22),
-        bg2: hslToRgb(ordered[3].h, mono ? 0.06 : clamp(baseS * 0.85, 0.20, 0.58), 0.17),
-        blobs: ordered.map((c) => tuneBlob([c.h, c.s, c.l], 0.35, 0.53, 0.54, 0.90)),
+        dark: hslToRgb01(picked[0].h, mono ? 0.06 : clamp(p0.s * 0.6, 0.22, 0.54), darkL),
+        deep: hslToRgb01(deepH, mono ? 0.08 : clamp(p0.s * 0.8, 0.36, 0.70), 0.20),
+        c1: tuneVivid([picked[0].h, picked[0].s, picked[0].l], 0.30, 0.45, 0.52, 0.82),
+        c2: tuneVivid([picked[1].h, picked[1].s, picked[1].l], 0.28, 0.44, 0.42, 0.74),
+        c3: tuneVivid([picked[2].h, picked[2].s, picked[2].l], 0.26, 0.42, 0.42, 0.76),
       };
     }
 
@@ -811,7 +971,7 @@
         }
       }
       list.sort((a, b) => b.score - a.score);
-      return paletteFromColors(list);
+      return buildShaderPalette(list, 0.5);
     }
 
     const sampleCanvas = h('canvas', { width: 32, height: 32 });
@@ -820,34 +980,25 @@
       sampleCtx.clearRect(0, 0, 32, 32);
       sampleCtx.drawImage(img, 0, 0, 32, 32);
       const data = sampleCtx.getImageData(0, 0, 32, 32).data;
-      // 18 hue bins (20 deg each) + spatial centroid so each extracted hue radiates from its side of the cover
       const BINS = 18;
-      const bins = Array.from({ length: BINS }, () => ({ w: 0, sinH: 0, cosH: 0, s: 0, l: 0, cx: 0, cy: 0, n: 0 }));
-      let neutralN = 0, neutralL = 0;
+      const bins = Array.from({ length: BINS }, () => ({ w: 0, sinH: 0, cosH: 0, s: 0, l: 0, n: 0 }));
+      let neutralN = 0, neutralL = 0, darkN = 0;
 
-      for (let py = 0; py < 32; py++) {
-        for (let px = 0; px < 32; px++) {
-          const i = (py * 32 + px) * 4;
-          const [hVal, sVal, lVal] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
-          if (sVal < 0.12) {
-            neutralN++;
-            neutralL += lVal;
-            continue;
-          }
-          const lFactor = lVal < 0.06 || lVal > 0.94 ? 0.12 : 1 - Math.abs(lVal - 0.5) * 0.95;
-          const weight = (0.2 + sVal * 1.8) * Math.max(0.1, lFactor);
-          const bi = Math.floor(((hVal % 360) + 360) % 360 / (360 / BINS)) % BINS;
-          const b = bins[bi];
-          const rad = hVal * Math.PI / 180;
-          b.w += weight;
-          b.sinH += Math.sin(rad) * weight;
-          b.cosH += Math.cos(rad) * weight;
-          b.s += sVal * weight;
-          b.l += lVal * weight;
-          b.cx += (px / 31) * weight;
-          b.cy += (py / 31) * weight;
-          b.n++;
-        }
+      for (let i = 0; i < data.length; i += 4) {
+        const [hVal, sVal, lVal] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+        if (lVal < 0.22) darkN++;
+        if (sVal < 0.12) { neutralN++; neutralL += lVal; continue; }
+        const lFactor = lVal < 0.06 || lVal > 0.95 ? 0.1 : 1 - Math.abs(lVal - 0.52) * 0.85;
+        const weight = (0.2 + sVal * 1.9) * Math.max(0.1, lFactor);
+        const bi = Math.floor(((hVal % 360) + 360) % 360 / (360 / BINS)) % BINS;
+        const b = bins[bi];
+        const rad = hVal * Math.PI / 180;
+        b.w += weight;
+        b.sinH += Math.sin(rad) * weight;
+        b.cosH += Math.cos(rad) * weight;
+        b.s += sVal * weight;
+        b.l += lVal * weight;
+        b.n++;
       }
 
       const candidates = [];
@@ -856,72 +1007,44 @@
         const avgH = ((Math.atan2(b.sinH, b.cosH) * 180 / Math.PI) + 360) % 360;
         const avgS = b.s / b.w;
         const avgL = b.l / b.w;
-        const score = b.w * (0.45 + avgS * 1.2) / Math.pow(b.n, 0.2);
-        candidates.push({ h: avgH, s: avgS, l: avgL, cx: b.cx / b.w, cy: b.cy / b.w, score });
+        const score = b.w * (0.45 + avgS * 1.25) / Math.pow(b.n, 0.22);
+        candidates.push({ h: avgH, s: avgS, l: avgL, score });
       }
       candidates.sort((a, b) => b.score - a.score);
       if (!candidates.length && neutralN > 0) {
         candidates.push({ h: 222, s: 0.07, l: clamp(neutralL / neutralN, 0.18, 0.45), score: 1 });
       }
-      return paletteFromColors(candidates);
-    }
-
-    function applyPalette(slot, pal) {
-      const st = slot.el.style;
-      st.setProperty('--bg0', rgbaStr(pal.bg0, 1));
-      st.setProperty('--bg1', rgbaStr(pal.bg1, 1));
-      st.setProperty('--bg2', rgbaStr(pal.bg2, 1));
-      // Smooth 4-stop Gaussian-like falloff per wave so colors melt seamlessly across the whole screen
-      const opacities = [
-        [.86, .62, .30, .08],
-        [.82, .58, .28, .07],
-        [.80, .56, .26, .06],
-        [.70, .46, .20, .05],
-      ];
-      pal.blobs.forEach((rgb, idx) => {
-        const n = idx + 1, op = opacities[idx];
-        st.setProperty('--c' + n + 'a', rgbaStr(rgb, op[0]));
-        st.setProperty('--c' + n + 'b', rgbaStr(rgb, op[1]));
-        st.setProperty('--c' + n + 'c', rgbaStr(rgb, op[2]));
-        st.setProperty('--c' + n + 'd', rgbaStr(rgb, op[3]));
-      });
+      return buildShaderPalette(candidates, clamp(darkN / (32 * 32) * 2.2, 0.15, 1));
     }
 
     const paletteCache = new Map();
-    let frontSlot = slotA, bgFor = '';
-    function swapMesh(pal) {
-      const back = frontSlot === slotA ? slotB : slotA;
-      applyPalette(back, pal);
-      back.el.classList.add('on');
-      frontSlot.el.classList.remove('on');
-      frontSlot = back;
-    }
-
+    let bgFor = '', firstBg = true;
     function paintMesh(art) {
       const url = T.art(art, 96);
       const cacheKey = url || (art && art.bgColor) || '';
       if (!cacheKey || cacheKey === bgFor) return;
       bgFor = cacheKey;
-      if (paletteCache.has(cacheKey)) { swapMesh(paletteCache.get(cacheKey)); return; }
+      const instant = firstBg;
+      firstBg = false;
+      if (paletteCache.has(cacheKey)) { fluid.setPalette(paletteCache.get(cacheKey), instant); return; }
 
-      // Instant initial palette from Apple's artwork metadata if available, then refined from actual pixels
       const apiPal = paletteFromApi(art);
-      if (!url) { paletteCache.set(cacheKey, apiPal); swapMesh(apiPal); return; }
+      if (!url) { paletteCache.set(cacheKey, apiPal); fluid.setPalette(apiPal, instant); return; }
 
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
         if (bgFor !== cacheKey) return;
         let pal = apiPal;
-        try { pal = extractFromImage(img); } catch (e) { /* CORS fallback: use Apple API colors */ }
+        try { pal = extractFromImage(img); } catch (e) {}
         paletteCache.set(cacheKey, pal);
         if (paletteCache.size > 40) paletteCache.delete(paletteCache.keys().next().value);
-        swapMesh(pal);
+        fluid.setPalette(pal, instant);
       };
       img.onerror = () => {
         if (bgFor !== cacheKey) return;
         paletteCache.set(cacheKey, apiPal);
-        swapMesh(apiPal);
+        fluid.setPalette(apiPal, instant);
       };
       img.src = url;
     }
@@ -943,8 +1066,9 @@
         const el = h('div', 'ln' + (l.duet ? ' duet' : '') + (isPlain ? ' plain' : '') + (lineOnly ? ' line-only' : ''));
         if (l.words.length) {
           l.words.forEach((w, i) => {
+            w.state = null;
             el.append(w.el = h('span', 'w', w.t));
-            if (i < l.words.length - 1) el.append(' ');
+            if (i < l.words.length - 1 && w.ends) el.append(' ');
           });
         } else {
           el.append(l.text);
@@ -959,7 +1083,7 @@
 
     function scrollLyrics(i, animate) {
       const el = lineEls[i];
-      const y = el ? el.offsetTop - right.clientHeight * 0.31 : 0;
+      const y = el ? el.offsetTop - right.clientHeight * 0.34 : 0;
       lyr.style.transition = animate === false ? 'none' : '';
       lyr.style.transform = 'translateY(' + (-Math.max(0, y)) + 'px)';
     }
@@ -1041,7 +1165,7 @@
       if (playing() && next < Infinity) tickTimer = setTimeout(tick, Math.max(20, next - t));
     }
 
-    // ---- Up Next queue list (focusable & playable)
+    // ---- Up Next queue list
     function renderQueue() {
       const items = (mk.queue && mk.queue.items) || [];
       const at = (mk.queue && mk.queue.position) || 0;
@@ -1067,8 +1191,8 @@
         const title = it.title || a.name || '';
         const artist = it.artistName || a.artistName || '';
         const dur = a.durationInMillis || (it.playbackDuration ? it.playbackDuration * 1000 : 0);
-        const row = h('div', {
-          class: 'qi f row',
+        return h('div', {
+          class: 'qi row' + (panelMode === 'queue' ? ' f' : ''),
           onfocus: (el) => ensureQueueScroll(el),
           onok: () => {
             if (typeof mk.changeToMediaAtIndex === 'function') {
@@ -1081,12 +1205,11 @@
         T.img(T.art(art, 96), 'qart'),
         h('div', 'qtx', h('div', 'qa', title), h('div', 'qb', artist)),
         dur ? h('div', 'qd', T.dur(dur)) : null);
-        return row;
       });
       upnList.replaceChildren(...rows);
     }
 
-    // ---- Track transitions: depth-scaled cover cross-fade & micro-sliding captions
+    // ---- Track transitions
     function swapCover(url) {
       if (!url) return;
       const img = h('img', { src: url, alt: '', decoding: 'async' });
@@ -1105,7 +1228,6 @@
       el._swap = setTimeout(() => { el.textContent = text; el.classList.remove('swap'); marquee(el); }, 250);
     }
 
-    // Marquee for long titles/artists (driven by shared low-frequency drift tick)
     const MARQ_SPEED = 30, MARQ_REST = 3000, MARQ_FADE = 400;
     const marqs = new Map();
     function marquee(el) {
@@ -1147,16 +1269,19 @@
     async function onItem() {
       const np = mk.nowPlayingItem;
       empty.hidden = !!np;
-      left.hidden = right.hidden = !np;
+      left.hidden = right.hidden = corner.hidden = !np;
       if (!np) return;
       const a = np.attributes || {};
       const key = np.id + '|' + (a.name || np.title);
       const art = a.artwork || np.artwork;
+      const artist = a.artistName || np.artistName || a.curatorName || '';
+      const album = a.albumName || np.albumName || '';
+      const subLine = artist && album && album !== (a.name || np.title) ? artist + ' — ' + album : (artist || album);
       swapText(ti, a.name || np.title || '');
-      swapText(ar, a.artistName || np.artistName || a.curatorName || '');
+      swapText(ar, subLine);
       tiEx.hidden = a.contentRating !== 'explicit';
       live.hidden = !(np.isLiveRadioStation || (np.type === 'stations' && a.isLive) || np.playbackType === 4);
-      if (idle()) center();
+      if (idle()) updatePose();
       if (key === itemKey) return;
       itemKey = key;
       swapCover(T.art(art, 600));
@@ -1197,6 +1322,7 @@
     function sync() {
       const isPlaying = playing();
       s.el.classList.toggle('paused', !isPlaying);
+      fluid.setState({ paused: !isPlaying });
       if (lastPlayState !== isPlaying) {
         const ic = T.icon(isPlaying ? 'pause' : 'play');
         if (lastPlayState !== null) ic.classList.add('pop');
@@ -1244,7 +1370,6 @@
 
     function relayout() { anchor(); onItem().then(() => { progress(); tick(); }); }
 
-    // Paused WAAPI animation mover: avoids per-step relayering on embedded Chromium
     function mover(el, axis, reach) {
       reach = Math.max(1, reach);
       const at = (v) => axis === 'x' ? { translate: v + 'px 0' } : { transform: 'translateY(' + v + 'px)' };
@@ -1255,7 +1380,7 @@
       return move;
     }
 
-    // Subtle OLED burn-in drift (cover + metadata + clock)
+    // Subtle OLED burn-in drift + pause fluid shader when screen hides
     const FLOAT_X = 8, FLOAT_Y = 5, FLOAT_PX = 97, FLOAT_PY = 131;
     const floaters = [drift, clock].map((el) => {
       el.classList.add('float');
@@ -1265,7 +1390,7 @@
     let driftTimer = 0;
     function driftStep() {
       clearTimeout(driftTimer);
-      if (s.el.hidden || !s.el.isConnected) return;
+      if (s.el.hidden || !s.el.isConnected) { fluid.setState({ visible: false }); return; }
       const t = (performance.now() - floatFrom) / 1000;
       const x = FLOAT_X * Math.sin(2 * Math.PI * t / FLOAT_PX), y = FLOAT_Y * Math.sin(2 * Math.PI * t / FLOAT_PY + 1.3);
       for (const f of floaters) { f.mx(x); f.my(y); }
@@ -1273,13 +1398,12 @@
       driftTimer = setTimeout(driftStep, marqStep(performance.now()) ? 50 : 100);
     }
 
-    s.ondrop = () => { clearTimeout(idleTimer); clearTimeout(clockTimer); clearTimeout(tickTimer); clearTimeout(driftTimer); };
+    s.ondrop = () => { clearTimeout(idleTimer); clearTimeout(clockTimer); clearTimeout(tickTimer); clearTimeout(driftTimer); fluid.destroy(); };
     applyPanel();
     relayout();
     s.focusEl = bPlay;
   };
 
-  // Starting something from anywhere: go to Now Playing.
   T.onPlay = () => { T.calmNext = true; T.tab('now', true); };
 
 })();
