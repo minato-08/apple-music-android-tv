@@ -324,25 +324,29 @@
     }`;
 
   const FRAG_SRC = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
     precision mediump float;
+    #endif
     varying vec2 v_uv;
-    uniform float u_time;
     uniform float u_blend;
     uniform vec4 u_sw;       // xy: vortex 1 center, zw: vortex 2 center
     uniform vec4 u_r1;       // xy: rot1 (cos,sin), zw: off1
     uniform vec4 u_r2;       // xy: rot2 (cos,sin), zw: off2
+    uniform vec4 u_p1;       // wrapped [0, 2pi) phases for curl field (prevents FP16 drift on Mali)
+    uniform vec4 u_p2;       // wrapped [0, 2pi) phases for fold & shadow vein
     uniform sampler2D u_texA;
     uniform sampler2D u_texB;
 
     vec2 swirlFast(vec2 p, vec2 c, float strength, float k) {
       vec2 d = p - c;
-      // Rational Lorentzian falloff: identical smooth vortex shape as exp(), 10x faster on mobile GPUs
       float a = strength / (1.0 + dot(d, d) * k);
       float s = sin(a), cs = cos(a);
       return c + vec2(cs * d.x - s * d.y, s * d.x + cs * d.y);
     }
 
-    vec3 sampleMarble(sampler2D tex, vec2 sp, vec2 f, vec2 uv1, vec2 uv2, float rib, float shade) {
+    vec3 sampleMarble(sampler2D tex, vec2 uv1, vec2 uv2, float rib, float shade) {
       vec3 c1 = texture2D(tex, uv1).rgb;
       vec3 c2 = texture2D(tex, uv2).rgb;
       vec3 col = mix(c1, c2, rib) * shade;
@@ -354,19 +358,17 @@
 
     void main() {
       vec2 p = (v_uv - 0.5) * vec2(1.777, 1.0);
-      float t = u_time;
 
       vec2 sp = swirlFast(p, u_sw.xy, 1.15, 0.85);
       sp = swirlFast(sp, u_sw.zw, -1.05, 0.92);
 
-      // Compact dual-curl flow field (half the trig ops, same broad liquid marble folds)
       vec2 a = vec2(
-        sin(sp.y * 1.45 + t * 0.44 + cos(sp.x * 1.15 - t * 0.32)),
-        cos(sp.x * 1.38 - t * 0.39 + sin(sp.y * 1.22 + t * 0.28))
+        sin(sp.y * 1.45 + u_p1.x + cos(sp.x * 1.15 - u_p1.y)),
+        cos(sp.x * 1.38 - u_p1.z + sin(sp.y * 1.22 + u_p1.w))
       );
       vec2 f = a * 0.28 + vec2(
-        cos((sp.x + sp.y) * 1.22 - t * 0.35 + a.y * 1.2),
-        sin((sp.x - sp.y) * 1.26 + t * 0.31 + a.x * 1.2)
+        cos((sp.x + sp.y) * 1.22 - u_p2.x + a.y * 1.2),
+        sin((sp.x - sp.y) * 1.26 + u_p2.y + a.x * 1.2)
       ) * 0.18;
 
       vec2 q1 = sp * 0.46 + f * 0.56;
@@ -375,19 +377,19 @@
       vec2 q2 = sp * vec2(0.52, 0.38) - f * 0.46;
       vec2 uv2 = vec2(u_r2.x * q2.x - u_r2.y * q2.y, u_r2.y * q2.x + u_r2.x * q2.y) + u_r2.zw;
 
-      float rib = smoothstep(-0.68, 0.68, sin(sp.x * 1.15 - sp.y * 0.95 + f.x * 2.5 - t * 0.26));
-      float darkRiver = smoothstep(0.38, 0.98, sin(sp.x * 1.05 - sp.y * 1.15 + f.y * 2.3 + t * 0.22));
+      float rib = smoothstep(-0.68, 0.68, sin(sp.x * 1.15 - sp.y * 0.95 + f.x * 2.5 - u_p2.z));
+      float darkRiver = smoothstep(0.38, 0.98, sin(sp.x * 1.05 - sp.y * 1.15 + f.y * 2.3 + u_p2.w));
       float shade = 1.0 - darkRiver * 0.44;
 
-      vec3 col = sampleMarble(u_texB, sp, f, uv1, uv2, rib, shade);
+      vec3 col = sampleMarble(u_texB, uv1, uv2, rib, shade);
       if (u_blend < 0.999) {
-        col = mix(sampleMarble(u_texA, sp, f, uv1, uv2, rib, shade), col, u_blend);
+        col = mix(sampleMarble(u_texA, uv1, uv2, rib, shade), col, u_blend);
       }
       gl_FragColor = vec4(col, 1.0);
     }`;
 
   function createFluidBackdrop(container) {
-    // 64×36 WebGL (2,304 px) or 32×18 CPU fallback (576 px): hardware-upscaled for silk smoothness at 20 fps
+    // 64×36 WebGL (2,304 px) or 32×18 CPU fallback (576 px): hardware-upscaled for silk smoothness
     const canvas = h('canvas', { class: 'glbg', width: 64, height: 36 });
     const fbCanvas = h('canvas', { class: 'glbg', width: 32, height: 18 });
     let gl = null, prog = null, locs = null, texA = null, texB = null;
@@ -438,11 +440,12 @@
         texA = makeTex(gl, defPixels);
         texB = makeTex(gl, defPixels);
         locs = {
-          time: gl.getUniformLocation(prog, 'u_time'),
           blend: gl.getUniformLocation(prog, 'u_blend'),
           sw: gl.getUniformLocation(prog, 'u_sw'),
           r1: gl.getUniformLocation(prog, 'u_r1'),
           r2: gl.getUniformLocation(prog, 'u_r2'),
+          p1: gl.getUniformLocation(prog, 'u_p1'),
+          p2: gl.getUniformLocation(prog, 'u_p2'),
           texA: gl.getUniformLocation(prog, 'u_texA'),
           texB: gl.getUniformLocation(prog, 'u_texB'),
         };
@@ -463,6 +466,8 @@
 
     // Ultra-fast software fallback (32×18 = 576 px, no exp/pow): ~2 ms even on Cortex-A55
     let gridA = defPixels, gridB = defPixels;
+    const TAU = Math.PI * 2;
+    const wrap = (a) => ((a % TAU) + TAU) % TAU;
     const mirror = (u) => { const m = ((u % 2) + 2) % 2; return m > 1 ? 2 - m : m; };
     const sstep = (e0, e1, x) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
     function sampleTex8(g, u, v, out) {
@@ -475,7 +480,7 @@
       out[1] = (g[i00 + 1] * w00 + g[i10 + 1] * w10 + g[i01 + 1] * w01 + g[i11 + 1] * w11) / 255;
       out[2] = (g[i00 + 2] * w00 + g[i10 + 2] * w10 + g[i01 + 2] * w01 + g[i11 + 2] * w11) / 255;
     }
-    function renderSoftwareMarble(t, b, sw1x, sw1y, sw2x, sw2y, r1c, r1s, o1x, o1y, r2c, r2s, o2x, o2y) {
+    function renderSoftwareMarble(b, sw1x, sw1y, sw2x, sw2y, r1c, r1s, o1x, o1y, r2c, r2s, o2x, o2y, p1x, p1y, p1z, p1w, p2x, p2y, p2z, p2w) {
       const d = fbImg.data, W = 32, H = 18;
       const c1 = [0, 0, 0], c2 = [0, 0, 0], tmpA = [0, 0, 0], tmpB = [0, 0, 0];
 
@@ -493,18 +498,18 @@
           cs = Math.cos(ang); sn = Math.sin(ang);
           sx = sw2x + cs * dx - sn * dy; sy = sw2y + sn * dx + cs * dy;
 
-          const ax = Math.sin(sy * 1.45 + t * 0.44 + Math.cos(sx * 1.15 - t * 0.32));
-          const ay = Math.cos(sx * 1.38 - t * 0.39 + Math.sin(sy * 1.22 + t * 0.28));
-          const fx = ax * 0.28 + Math.cos((sx + sy) * 1.22 - t * 0.35 + ay * 1.2) * 0.18;
-          const fy = ay * 0.28 + Math.sin((sx - sy) * 1.26 + t * 0.31 + ax * 1.2) * 0.18;
+          const ax = Math.sin(sy * 1.45 + p1x + Math.cos(sx * 1.15 - p1y));
+          const ay = Math.cos(sx * 1.38 - p1z + Math.sin(sy * 1.22 + p1w));
+          const fx = ax * 0.28 + Math.cos((sx + sy) * 1.22 - p2x + ay * 1.2) * 0.18;
+          const fy = ay * 0.28 + Math.sin((sx - sy) * 1.26 + p2y + ax * 1.2) * 0.18;
 
           const q1x = sx * 0.46 + fx * 0.56, q1y = sy * 0.46 + fy * 0.56;
           const u1 = r1c * q1x - r1s * q1y + o1x, v1 = r1s * q1x + r1c * q1y + o1y;
           const q2x = sx * 0.52 - fx * 0.46, q2y = sy * 0.38 - fy * 0.46;
           const u2 = r2c * q2x - r2s * q2y + o2x, v2 = r2s * q2x + r2c * q2y + o2y;
 
-          const rib = sstep(-0.68, 0.68, Math.sin(sx * 1.15 - sy * 0.95 + fx * 2.5 - t * 0.26));
-          const darkRiver = sstep(0.38, 0.98, Math.sin(sx * 1.05 - sy * 1.15 + fy * 2.3 + t * 0.22));
+          const rib = sstep(-0.68, 0.68, Math.sin(sx * 1.15 - sy * 0.95 + fx * 2.5 - p2z));
+          const darkRiver = sstep(0.38, 0.98, Math.sin(sx * 1.05 - sy * 1.15 + fy * 2.3 + p2w));
           const shade = 1 - darkRiver * 0.44;
 
           const evalGrid = (g, out) => {
@@ -540,7 +545,7 @@
     }
 
     let blend = 1, blendStart = 0, blending = false;
-    let simTime = 2.4, lastFrameWall = performance.now(), lastDrawWall = 0, rafId = 0, yieldUntil = 0;
+    let simTime = 2.4, lastFrameWall = performance.now(), timer = 0, yieldUntil = 0;
     let running = false, rich = true, paused = false, visible = true;
 
     function uploadTex(tex, pixels) {
@@ -568,6 +573,9 @@
       const o1x = 0.5 + 0.12 * Math.sin(t * 0.18), o1y = 0.5 + 0.10 * Math.cos(t * 0.15);
       const r2c = Math.cos(-t * 0.16 + 1.15), r2s = Math.sin(-t * 0.16 + 1.15);
       const o2x = 0.5 + 0.14 * Math.cos(t * 0.20), o2y = 0.5 - 0.12 * Math.sin(t * 0.14);
+      // Pre-wrap every shader phase to [0, 2π) in 64-bit JS so Mali FP16 stays buttery smooth forever
+      const p1x = wrap(t * 0.44), p1y = wrap(t * 0.32), p1z = wrap(t * 0.39), p1w = wrap(t * 0.28);
+      const p2x = wrap(t * 0.35), p2y = wrap(t * 0.31), p2z = wrap(t * 0.26), p2w = wrap(t * 0.22);
 
       if (gl) {
         gl.viewport(0, 0, canvas.width, canvas.height);
@@ -575,32 +583,33 @@
         gl.bindTexture(gl.TEXTURE_2D, texA);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, texB);
-        gl.uniform1f(locs.time, t);
         gl.uniform1f(locs.blend, blend);
         gl.uniform4f(locs.sw, sw1x, sw1y, sw2x, sw2y);
         gl.uniform4f(locs.r1, r1c, r1s, o1x, o1y);
         gl.uniform4f(locs.r2, r2c, r2s, o2x, o2y);
+        gl.uniform4f(locs.p1, p1x, p1y, p1z, p1w);
+        gl.uniform4f(locs.p2, p2x, p2y, p2z, p2w);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       } else {
-        renderSoftwareMarble(t, blend, sw1x, sw1y, sw2x, sw2y, r1c, r1s, o1x, o1y, r2c, r2s, o2x, o2y);
+        renderSoftwareMarble(blend, sw1x, sw1y, sw2x, sw2y, r1c, r1s, o1x, o1y, r2c, r2s, o2x, o2y, p1x, p1y, p1z, p1w, p2x, p2y, p2z, p2w);
       }
-      lastDrawWall = now;
     }
 
-    // VSync-aligned loop capped at ~20 fps (50 ms) during drift / ~24 fps (42 ms) during song cross-fade
-    function step(now) {
-      rafId = 0;
+    // Timer-driven ~20 fps loop: avoids page.js's window.requestAnimationFrame wrapper (which allocates
+    // new Error().stack on every rAF call after 3 s) and avoids waking Chromium at 60 Hz needlessly.
+    function loop() {
+      clearTimeout(timer);
       if (!visible) { running = false; return; }
-      const interval = blending ? 40 : 48;
-      if ((!blending && now < yieldUntil) || now - lastDrawWall < interval) {
-        if (rich || blending) rafId = requestAnimationFrame(step);
-        else running = false;
+      const now = performance.now();
+      if (!blending && now < yieldUntil) {
+        running = true;
+        timer = setTimeout(loop, Math.max(40, yieldUntil - now));
         return;
       }
       drawFrame(now);
       if (rich || blending) {
         running = true;
-        rafId = requestAnimationFrame(step);
+        timer = setTimeout(loop, blending ? 42 : 50);
       } else {
         running = false;
       }
@@ -610,7 +619,7 @@
       lastFrameWall = performance.now();
       if (!running && visible && (rich || blending)) {
         running = true;
-        rafId = requestAnimationFrame(step);
+        loop();
       }
     }
 
@@ -640,9 +649,9 @@
         if (opts.paused != null) paused = opts.paused;
         if (opts.visible != null) visible = opts.visible;
         if (visible) { drawFrame(performance.now()); kick(); }
-        else { cancelAnimationFrame(rafId); rafId = 0; running = false; }
+        else { clearTimeout(timer); timer = 0; running = false; }
       },
-      destroy() { cancelAnimationFrame(rafId); rafId = 0; running = false; },
+      destroy() { clearTimeout(timer); timer = 0; running = false; },
     };
   }
 
