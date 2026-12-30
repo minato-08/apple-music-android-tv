@@ -375,17 +375,17 @@
       float ribbon = smoothstep(-0.68, 0.68, sin(sp.x * 1.15 - sp.y * 0.95 + f1.x * 2.1 + f2.y * 1.3 - t * 0.26));
       vec3 col = mix(c1, c2, ribbon);
 
-      // Broad curving shadow valley (Apple Music's deep rich trough without crushing to flat black)
+      // Compact curving shadow accent (subtle depth without overwhelming the vibrant colors)
       float troughField = sin(sp.x * 1.05 - sp.y * 1.15 + f1.y * 2.1 - f2.x * 1.7 + t * 0.22);
-      float darkRiver = smoothstep(0.05, 0.92, troughField);
-      float darkFold = smoothstep(0.22, 0.98, cos(sp.x * 0.92 + sp.y * 1.35 + f2.y * 1.9 + t * 0.18));
-      float shade = (1.0 - darkRiver * 0.62) * (1.0 - darkFold * 0.30);
+      float darkRiver = smoothstep(0.38, 0.98, troughField);
+      float darkFold = smoothstep(0.55, 1.0, cos(sp.x * 0.92 + sp.y * 1.35 + f2.y * 1.9 + t * 0.18));
+      float shade = (1.0 - darkRiver * 0.42) * (1.0 - darkFold * 0.18);
       col *= shade;
 
-      // Velvety high-depth tone curve: rich darks, warm luminous bands, legible behind white lyrics
+      // Velvety tone curve: keeps colors luminous while leaving crisp contrast for white lyrics
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(vec3(luma), col, 1.28);
-      col = pow(max(col, vec3(0.0)), vec3(1.12)) * 1.12;
+      col = mix(vec3(luma), col, 1.26);
+      col = pow(max(col, vec3(0.0)), vec3(1.06)) * 1.06;
       return clamp(col, 0.0, 0.78);
     }
 
@@ -524,9 +524,9 @@
           const u2 = r2c * q2x - r2s * q2y + o2x, v2 = r2s * q2x + r2c * q2y + o2y;
 
           const rib = sstep(-0.68, 0.68, Math.sin(sx * 1.15 - sy * 0.95 + f1x * 2.1 + f2y * 1.3 - t * 0.26));
-          const darkRiver = sstep(0.05, 0.92, Math.sin(sx * 1.05 - sy * 1.15 + f1y * 2.1 - f2x * 1.7 + t * 0.22));
-          const darkFold = sstep(0.22, 0.98, Math.cos(sx * 0.92 + sy * 1.35 + f2y * 1.9 + t * 0.18));
-          const shade = (1 - darkRiver * 0.62) * (1 - darkFold * 0.30);
+          const darkRiver = sstep(0.38, 0.98, Math.sin(sx * 1.05 - sy * 1.15 + f1y * 2.1 - f2x * 1.7 + t * 0.22));
+          const darkFold = sstep(0.55, 1.0, Math.cos(sx * 0.92 + sy * 1.35 + f2y * 1.9 + t * 0.18));
+          const shade = (1 - darkRiver * 0.42) * (1 - darkFold * 0.18);
 
           const evalGrid = (g, out) => {
             sampleTex8(g, u1, v1, c1);
@@ -535,12 +535,12 @@
             let gr = (c1[1] + (c2[1] - c1[1]) * rib) * shade;
             let bl = (c1[2] + (c2[2] - c1[2]) * rib) * shade;
             const lum = r * 0.299 + gr * 0.587 + bl * 0.114;
-            r = Math.max(0, lum + (r - lum) * 1.28);
-            gr = Math.max(0, lum + (gr - lum) * 1.28);
-            bl = Math.max(0, lum + (bl - lum) * 1.28);
-            out[0] = Math.min(0.78, Math.pow(r, 1.12) * 1.12);
-            out[1] = Math.min(0.78, Math.pow(gr, 1.12) * 1.12);
-            out[2] = Math.min(0.78, Math.pow(bl, 1.12) * 1.12);
+            r = Math.max(0, lum + (r - lum) * 1.26);
+            gr = Math.max(0, lum + (gr - lum) * 1.26);
+            bl = Math.max(0, lum + (bl - lum) * 1.26);
+            out[0] = Math.min(0.78, Math.pow(r, 1.06) * 1.06);
+            out[1] = Math.min(0.78, Math.pow(gr, 1.06) * 1.06);
+            out[2] = Math.min(0.78, Math.pow(bl, 1.06) * 1.06);
           };
 
           evalGrid(gridB, tmpB);
@@ -580,7 +580,7 @@
         if (k >= 1) { blending = false; blend = 1; }
       }
 
-      if (rich) simTime += dt * (paused ? 0.45 : 0.95);
+      if (rich) simTime += dt * (paused ? 0.22 : 0.48);
 
       if (gl) {
         gl.viewport(0, 0, canvas.width, canvas.height);
