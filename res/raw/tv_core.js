@@ -89,12 +89,17 @@
   // Apple's own glyphs, taken from the page at run time (nothing of theirs is stored here): found by
   // their button's test id or the start of their outline. Missing ones fall back to ours below.
   const OWN = {
-    play: 'M8 5v14l11-7z', pause: 'M6 5h4v14H6zm8 0h4v14h-4z',
-    next: 'M16 6h2v12h-2zM6 18l8.5-6L6 6z', prev: 'M6 6h2v12H6zm3.5 6 8.5 6V6z',
+    play: 'M7.5 4.9c0-1.1 1.2-1.8 2.2-1.2l11.2 6.6c.9.5.9 1.9 0 2.4L9.7 19.3c-1 .6-2.2-.1-2.2-1.2V4.9z',
+    pause: 'M6.5 4.5A1.5 1.5 0 0 1 8 3h2a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 10 21H8a1.5 1.5 0 0 1-1.5-1.5v-15zm7 0A1.5 1.5 0 0 1 15 3h2a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21h-2a1.5 1.5 0 0 1-1.5-1.5v-15z',
+    next: 'M3.2 6.6c0-1 1.1-1.6 1.9-1l7.4 5.1V6.6c0-1 1.1-1.6 1.9-1l7.8 5.4c.7.5.7 1.5 0 2l-7.8 5.4c-.8.6-1.9 0-1.9-1v-4.1l-7.4 5.1c-.8.6-1.9 0-1.9-1V6.6z',
+    prev: 'M20.8 6.6c0-1-1.1-1.6-1.9-1l-7.4 5.1V6.6c0-1-1.1-1.6-1.9-1L1.8 11c-.7.5-.7 1.5 0 2l7.8 5.4c.8.6 1.9 0 1.9-1v-4.1l7.4 5.1c.8.6 1.9 0 1.9-1V6.6z',
     shuffle: 'M10.6 9.2 5.4 4 4 5.4l5.2 5.2zM14.5 4l2 2L4 18.6 5.4 20 17.9 7.5l2.1 2.1V4zm.3 9.4-1.4 1.4 3.1 3.1L14.5 20H20v-5.5l-2.1 2.1z',
     repeat: 'M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z',
-    favorite: 'M12 17.3 18.2 21l-1.6-7L22 9.2l-7.2-.6L12 2 9.2 8.6 2 9.2 7.5 14l-1.6 7z',
-    lyrics: 'M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8l-4 4V5a1 1 0 0 1 1-1zm3 4v2h10V8zm0 4v2h7v-2z',
+    repeat1: 'M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2zm-3.6-2.2V9.2h-1.4L10 10.6v1.4l1.5-.8v3.6h1.9z',
+    favorite: 'M12 2.4l2.7 5.7 6.3.8-4.6 4.4 1.2 6.2L12 16.5l-5.6 3 1.2-6.2L3 8.9l6.3-.8L12 2.4z',
+    favorite_off: 'M12 2.4l2.7 5.7 6.3.8-4.6 4.4 1.2 6.2L12 16.5l-5.6 3 1.2-6.2L3 8.9l6.3-.8L12 2.4zm0 3.7L10.3 9.6l-3.9.5 2.8 2.7-.7 3.8 3.5-1.9 3.5 1.9-.7-3.8 2.8-2.7-3.9-.5L12 6.1z',
+    lyrics: 'M5.5 3.5h13A2.5 2.5 0 0 1 21 6v9.5A2.5 2.5 0 0 1 18.5 18H10l-4.2 3.1c-.6.4-1.3 0-1.3-.7V18A2.5 2.5 0 0 1 3 15.5V6a2.5 2.5 0 0 1 2.5-2.5zm3.7 4.5a2 2 0 1 0 1.4 3.4c-.1.9-.7 1.6-1.6 1.9l.5 1.2c1.8-.6 2.8-2.1 2.8-4V8H9.2zm5.6 0a2 2 0 1 0 1.4 3.4c-.1.9-.7 1.6-1.6 1.9l.5 1.2c1.8-.6 2.8-2.1 2.8-4V8h-3.1z',
+    queue: 'M4 6.5a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0zm5.5-1h10a1 1 0 1 1 0 2h-10a1 1 0 1 1 0-2zM4 12a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0zm5.5-1h10a1 1 0 1 1 0 2h-10a1 1 0 1 1 0-2zM4 17.5a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0zm5.5-1h10a1 1 0 1 1 0 2h-10a1 1 0 1 1 0-2z',
     more: 'M6 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
     plus: 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z',
     search: 'M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 9.5 16a6.5 6.5 0 0 0 4.2-1.6l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z',
@@ -303,8 +308,10 @@ img { display: block; }
 
 .nav { position: absolute; top: 0; left: 0; right: 0; height: 64px; z-index: 5; display: flex; justify-content: center;
   align-items: center; background: #0a0a0a; transition: opacity .4s; }
+.nav.ghost { background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 100%); }
 .nav.ghost:not(:focus-within):not(.has-focus) { opacity: 0; }
-.pill { display: flex; gap: 10px; padding: 6px 10px; border-radius: 999px; background: #1c1c1e; }
+.pill { display: flex; gap: 10px; padding: 6px 10px; border-radius: 999px; background: rgba(28,28,30,.82);
+  box-shadow: 0 4px 20px rgba(0,0,0,.32), inset 0 0 0 1px rgba(255,255,255,.1); }
 .tab { padding: 8px 18px; border-radius: 999px; font-size: 13px; font-weight: 500; color: #9a9a9a; white-space: nowrap;
   display: flex; align-items: center; gap: 6px; transition: background-color .15s, color .15s, transform .15s, font-weight .25s; }
 .tab .ic { font-size: 15px; }

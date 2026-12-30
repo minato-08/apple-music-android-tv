@@ -381,7 +381,22 @@
   S.settings = function (s) {
     const mk = T.mk();
     const item = (label, sub, run) => h('div', { class: 'item f row', onok: run }, h('div', 'tx', h('div', 'a', label), sub ? h('div', 'b', sub) : null));
+    const isRich = () => { try { return localStorage.getItem('amtv.richPlayer') !== '0'; } catch (e) { return true; } };
+    const richLabel = () => isRich() ? T.t('Насыщенный (живой фон и размытие)') : T.t('Лёгкий (статичный фон)');
+    const fxRow = item(T.t('Эффекты плеера'), richLabel(), () => T.menu(T.t('Эффекты плеера'), [
+      { label: T.t('Насыщенный (живой фон и размытие)'), on: isRich(), run: () => {
+        try { localStorage.setItem('amtv.richPlayer', '1'); } catch (e) {}
+        fxRow.querySelector('.b').textContent = richLabel();
+        T.onPlayerPrefs && T.onPlayerPrefs();
+      } },
+      { label: T.t('Лёгкий (статичный фон)'), on: !isRich(), run: () => {
+        try { localStorage.setItem('amtv.richPlayer', '0'); } catch (e) {}
+        fxRow.querySelector('.b').textContent = richLabel();
+        T.onPlayerPrefs && T.onPlayerPrefs();
+      } },
+    ]));
     s.page.append(h('h1', null, T.t('Настройки')), h('div', 'list set',
+      fxRow,
       item(T.t('Режим сайта'), T.t('Сайт Apple Music с курсором. «Назад» вернёт сюда.'), () => T.site()),
       // Every language under its own name: the item can be found from any of them, and each is one step away.
       item(T.t('Язык'), T.LANGS.map((l) => l[1]).join(' · '), () => T.menu(T.t('Язык'), T.LANGS.map(([id, name]) => (

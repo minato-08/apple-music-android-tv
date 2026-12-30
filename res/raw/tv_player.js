@@ -1,7 +1,7 @@
-// Now Playing: cover, transport, progress, word-synced lyrics over a background made from the cover.
-// Built for a Mali-G31: the background is painted once per song (tiny blurred canvas, stretched),
-// lyrics advance on timers aimed at the next word instead of a per-frame loop, the progress bar is
-// one linear CSS transition. When nothing changes, nothing runs.
+// Now Playing: Apple Music full-screen experience (macOS / iPadOS style) adapted for TV remotes.
+// Centered cover + left-aligned metadata + white glass progress & transport; slides smoothly into a
+// two-column layout when Lyrics or Up Next is opened. Rich mode adds an animated color mesh backdrop
+// and depth-of-field lyric blur; Lightweight mode (in Settings) keeps GPU cost minimal for older boxes.
 (function () {
   'use strict';
   const T = window.__tv;
@@ -10,70 +10,215 @@
   const LEAD_MS = 200;                                        // lyrics a touch early read as in sync
   const CHROME_MS = 7000;
 
-  const LYRICS_PREF = 'amtv.lyrics';                          // off unless asked for
+  const PANEL_PREF = 'amtv.playerPanel';                      // 'none' | 'lyrics' | 'queue'
+  const LYRICS_PREF = 'amtv.lyrics';                          // legacy preference migration
+  const RICH_PREF = 'amtv.richPlayer';                        // '1' (default) | '0'
+
+  const isRich = () => { try { return localStorage.getItem(RICH_PREF) !== '0'; } catch (e) { return true; } };
 
   T.css(`
-.np { background: #000; }
-.np .bg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
-.np .bg.on { opacity: 1; }
-.np .veil { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.25), rgba(0,0,0,.45) 45%, rgba(0,0,0,.7)); }
+.np { background: #0a0a0d; overflow: hidden; }
+
+/* ---- Dynamic fluid mesh backdrop (two cross-fading slots) ---- */
+.np .mesh { position: absolute; inset: 0; overflow: hidden; background: #0c0c10; }
+.np .slot { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s ease; }
+.np .slot.on { opacity: 1; }
+.np .slot .base { position: absolute; inset: -6%; width: 112%; height: 112%; opacity: .96; }
+.np .slot .orb { position: absolute; border-radius: 50%; opacity: .78; will-change: transform; pointer-events: none; }
+.np .slot .orb.o1 { width: 82%; height: 126%; left: -24%; top: -30%; mix-blend-mode: screen; }
+.np .slot .orb.o2 { width: 76%; height: 116%; right: -22%; top: -22%; mix-blend-mode: screen; opacity: .68; }
+.np .slot .orb.o3 { width: 86%; height: 122%; left: 6%; bottom: -46%; mix-blend-mode: lighten; opacity: .62; }
+.np .slot .orb.o4 { width: 68%; height: 100%; right: -12%; bottom: -30%; mix-blend-mode: soft-light; opacity: .7; }
+.np.rich .slot.on .orb.o1 { animation: amtvOrb1 26s ease-in-out infinite alternate; }
+.np.rich .slot.on .orb.o2 { animation: amtvOrb2 31s ease-in-out infinite alternate; }
+.np.rich .slot.on .orb.o3 { animation: amtvOrb3 37s ease-in-out infinite alternate; }
+.np.rich .slot.on .orb.o4 { animation: amtvOrb4 23s ease-in-out infinite alternate; }
+.np.paused .slot .orb, .np:not(.rich) .slot .orb { animation-play-state: paused !important; }
+.np:not(.rich) .slot .orb.o3, .np:not(.rich) .slot .orb.o4 { display: none; }
+@keyframes amtvOrb1 {
+  0%   { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  50%  { transform: translate3d(12%, 8%, 0) scale(1.12) rotate(22deg); }
+  100% { transform: translate3d(4%, -6%, 0) scale(1.04) rotate(45deg); }
+}
+@keyframes amtvOrb2 {
+  0%   { transform: translate3d(0, 0, 0) scale(1.06) rotate(0deg); }
+  50%  { transform: translate3d(-11%, 10%, 0) scale(.96) rotate(-25deg); }
+  100% { transform: translate3d(-5%, -8%, 0) scale(1.1) rotate(-42deg); }
+}
+@keyframes amtvOrb3 {
+  0%   { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  50%  { transform: translate3d(-8%, -10%, 0) scale(1.14) rotate(18deg); }
+  100% { transform: translate3d(10%, -4%, 0) scale(.98) rotate(36deg); }
+}
+@keyframes amtvOrb4 {
+  0%   { transform: translate3d(0, 0, 0) scale(1.02) rotate(0deg); }
+  100% { transform: translate3d(-12%, -10%, 0) scale(1.15) rotate(-30deg); }
+}
+.np .veil { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 35% 42%, rgba(0,0,0,.04) 0%, rgba(0,0,0,.26) 68%, rgba(0,0,0,.44) 100%); }
+.np.split .veil {
+  background: linear-gradient(90deg, rgba(0,0,0,.14) 0%, rgba(0,0,0,.18) 44%, rgba(0,0,0,.28) 100%),
+              radial-gradient(ellipse at 30% 45%, rgba(0,0,0,.02) 0%, rgba(0,0,0,.32) 100%); }
+
+/* ---- Page & two-column animated stage ---- */
 .np .page { position: absolute; inset: 0; padding: 0; transition: none; }
-.np .left { position: absolute; left: 64px; top: 0; bottom: 0; width: 320px; display: flex; flex-direction: column; justify-content: center;
-  align-items: center; transition: transform .6s ease; }
-.np.idle .left { transform: translateY(var(--dy, 50px)) scale(1.04); }
-.np.noanim .left, .np.noanim .chrome { transition: none !important; }
-.np .tb .ic { font-size: 26px; }
-.np .tb.big .ic { font-size: 34px; }
-.np .tb.sm .ic { font-size: 19px; }
-.np .tb.fav.on { color: #fa233b; }
-.np.idle .focus { background: transparent !important; box-shadow: none !important; }
-.np .cover { position: relative; width: 270px; height: 270px; border-radius: 16px; overflow: hidden; background: #1a1a2e; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
-.np .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .7s ease; }
-.np .ti, .np .ar { transition: opacity .25s ease; }
+.np .left { position: absolute; top: 0; bottom: 0; left: calc(50% - 140px); width: 280px;
+  display: flex; flex-direction: column; justify-content: center; align-items: stretch;
+  transition: left .55s cubic-bezier(.22, 1, .36, 1), width .55s cubic-bezier(.22, 1, .36, 1), transform .6s cubic-bezier(.22, 1, .36, 1); }
+.np.split .left { left: 62px; width: 264px; }
+.np.idle .left { transform: translateY(var(--dy, 48px)) scale(var(--sc, 1.07)); }
+.np.noanim .left, .np.noanim .right, .np.noanim .chrome, .np.noanim .cover { transition: none !important; }
+
+/* ---- Artwork: scales down softly when paused, just like native Apple Music ---- */
+.np .drift { width: 100%; display: flex; flex-direction: column; align-items: stretch; }
+.np .cover-wrap { position: relative; width: 100%; display: flex; justify-content: center; }
+.np .cover { position: relative; width: 280px; height: 280px; border-radius: 14px; overflow: hidden;
+  background: rgba(255,255,255,.08);
+  box-shadow: 0 24px 56px rgba(0,0,0,.46), 0 0 0 1px rgba(255,255,255,.12);
+  transform: scale(1); transform-origin: 50% 50%;
+  transition: width .55s cubic-bezier(.22, 1, .36, 1), height .55s cubic-bezier(.22, 1, .36, 1),
+              transform .52s cubic-bezier(.34, 1.38, .64, 1), box-shadow .5s ease; }
+.np.split .cover { width: 264px; height: 264px; border-radius: 12px; }
+.np.paused .cover { transform: scale(.86); box-shadow: 0 10px 26px rgba(0,0,0,.32), 0 0 0 1px rgba(255,255,255,.08); }
+.np .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .65s ease; }
+
+/* ---- Left-aligned metadata row with Star & More actions on the right ---- */
+.np .meta-row { display: flex; align-items: center; gap: 8px; margin-top: 15px; min-height: 40px; }
+.np .titles { flex: 1; min-width: 0; text-align: left; }
+.np .ti-line { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.np .ti { flex: 0 1 auto; min-width: 0; font-size: 17px; font-weight: 700; line-height: 1.24; letter-spacing: -.018em;
+  color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 1px 10px rgba(0,0,0,.3); transition: opacity .25s ease; }
+.np .ti-ex { flex: none; font-size: 12px; color: rgba(255,255,255,.62); }
+.np .ar { margin-top: 2px; font-size: 13.5px; font-weight: 500; line-height: 1.25; letter-spacing: -.005em;
+  color: rgba(255,255,255,.68); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: opacity .25s ease; }
 .np .marq { text-overflow: clip; text-align: left; }
 .np .marq > span { display: inline-block; will-change: transform; transition: opacity .35s; }
 .np .swap { opacity: 0; }
-.np .ti { margin-top: 6px; padding: 10px 14px 12px; font-size: 21px; font-weight: 700; text-align: center; max-width: 348px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
-.np .ar { margin-top: 3px; font-size: 15px; color: #ff5a6e; text-align: center; max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 8px; border-radius: 6px; }
-.np .ar.focus { background: rgba(255,255,255,.12); }
-.np .chrome { width: 100%; transition: opacity .25s; }
-.np.idle .chrome { opacity: 0; transition: opacity 1.6s; }
-.np .tr { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 14px; }
-.np .tb { width: 50px; height: 50px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; transition: transform .15s, background-color .15s; }
-.np .tb.big { width: 60px; height: 60px; }
-.np .tb.sm { width: 40px; height: 40px; color: #8a8a8e; }
-.np .tb.on { color: #fa233b; }
-.np .tb.focus { background: rgba(255,255,255,.16); transform: scale(1.1); }
-.np .pr { margin-top: 14px; padding: 6px 0; }
-.np .bar { height: 4px; border-radius: 3px; background: rgba(255,255,255,.27); overflow: hidden; transition: height .15s; }
-.np .pr.focus .bar { height: 7px; }
-.np .fill { height: 100%; background: #fa233b; transform-origin: 0 50%; transform: scaleX(0); }
-.np .tm { display: flex; justify-content: space-between; font-size: 11px; color: #aaa; margin-top: 5px; font-variant-numeric: tabular-nums; }
-.np .live { background: #fa233b; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; padding: 3px 10px; border-radius: 10px; margin-bottom: 12px; }
+.np .live { display: inline-flex; align-items: center; gap: 5px; background: rgba(250,35,59,.92); color: #fff;
+  font-size: 10px; font-weight: 700; letter-spacing: 1.2px; padding: 2px 8px; border-radius: 999px;
+  align-self: flex-start; margin-bottom: 10px; box-shadow: 0 4px 12px rgba(250,35,59,.35); }
+.np .live::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #fff; }
 
-.np.nolyr .left { left: calc(50% - 160px); }
-.np.nolyr .cover { width: 300px; height: 300px; }
-.np.nolyr .right { display: none; }
-.np .right { position: absolute; left: 430px; right: 40px; top: 0; bottom: 0; overflow: hidden; }
-.np .lyr { position: absolute; left: 0; right: 0; top: 0; transition: transform .45s ease-out; will-change: transform; }
-.np .ln { font-size: 25px; font-weight: 700; line-height: 1.25; letter-spacing: -.3px; margin: 0 0 16px; color: #8e8e93;
-  opacity: .28; transform: scale(.78); transform-origin: 0 50%; transition: opacity .25s, transform .3s, color .25s; }
-.np .ln.past { color: #ccc; opacity: .18; }
-.np .ln.act { opacity: 1; transform: none; color: #76767c; }
+.np .meta-acts { display: flex; align-items: center; gap: 6px; flex: none; transition: opacity .25s; }
+.np.idle .meta-acts { opacity: 0; transition: opacity 1.4s; }
+.np .mab { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,.12); color: rgba(255,255,255,.86);
+  transition: transform .16s ease, background-color .16s ease, color .16s ease, box-shadow .16s ease; }
+.np .mab .ic { font-size: 14px; }
+.np .mab.fav.on { background: rgba(255,255,255,.22); color: #fff; }
+.np .mab.focus { background: rgba(255,255,255,.92); color: #111; transform: scale(1.14);
+  box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+
+/* ---- Controls chrome (white glass progress bar, transport, bottom utilities) ---- */
+.np .chrome { width: 100%; transition: opacity .25s ease; }
+.np.idle .chrome { opacity: 0; transition: opacity 1.4s ease; }
+.np.idle .focus { background: transparent !important; box-shadow: none !important; }
+
+.np .pr { margin-top: 10px; padding: 5px 0 2px; }
+.np .bar { position: relative; height: 5px; border-radius: 999px; background: rgba(255,255,255,.22); overflow: hidden;
+  transition: height .18s cubic-bezier(.22, 1, .36, 1), background-color .18s ease, box-shadow .18s ease; }
+.np .pr.focus .bar { height: 9px; background: rgba(255,255,255,.32); box-shadow: 0 0 0 1px rgba(255,255,255,.22), 0 4px 14px rgba(0,0,0,.28); }
+.np .fill { height: 100%; width: 100%; border-radius: 999px; background: rgba(255,255,255,.86);
+  transform-origin: 0 50%; transform: scaleX(0); }
+.np .pr.focus .fill { background: #fff; }
+.np .tm { display: flex; justify-content: space-between; align-items: center; margin-top: 6px;
+  font-size: 11px; font-weight: 500; color: rgba(255,255,255,.56); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.np .pr.focus .tm { color: rgba(255,255,255,.88); }
+
+/* Transport row (Prev / Play-Pause / Next) */
+.np .tr { display: flex; justify-content: center; align-items: center; gap: 24px; margin-top: 6px; }
+.np .tb { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  color: rgba(255,255,255,.94); transition: transform .16s ease, background-color .16s ease, color .16s ease, box-shadow .16s ease; }
+.np .tb .ic { font-size: 24px; }
+.np .tb.big { width: 52px; height: 52px; }
+.np .tb.big .ic { font-size: 32px; }
+.np .tb.focus { background: rgba(255,255,255,.22); color: #fff; transform: scale(1.12);
+  box-shadow: 0 6px 20px rgba(0,0,0,.28), inset 0 0 0 1px rgba(255,255,255,.26); }
+
+/* Bottom utility row (Shuffle / Lyrics / Up Next / Repeat) — Apple Music white pill toggles */
+.np .util { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; padding: 0 12px; }
+.np .ub { width: 36px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+  color: rgba(255,255,255,.56); transition: transform .16s ease, background-color .16s ease, color .16s ease, box-shadow .16s ease; }
+.np .ub .ic { font-size: 17px; }
+.np .ub.on { background: rgba(255,255,255,.86); color: #141418; }
+.np .ub.focus { background: rgba(255,255,255,.24); color: #fff; transform: scale(1.12);
+  box-shadow: 0 4px 16px rgba(0,0,0,.28), inset 0 0 0 1px rgba(255,255,255,.28); }
+.np .ub.on.focus { background: #fff; color: #000; transform: scale(1.14);
+  box-shadow: 0 0 0 2px rgba(255,255,255,.42), 0 6px 18px rgba(0,0,0,.35); }
+
+/* ---- Right column: Lyrics or Up Next ---- */
+.np .right { position: absolute; left: 382px; right: 52px; top: 0; bottom: 0; overflow: hidden;
+  opacity: 0; transform: translateX(36px); pointer-events: none;
+  transition: opacity .45s ease, transform .55s cubic-bezier(.22, 1, .36, 1); }
+.np.split .right { opacity: 1; transform: translateX(0); pointer-events: auto; }
+
+/* ---- Lyrics panel: Apple Music depth blur, fade mask, word-by-word glow, interlude dots ---- */
+.np .lyr-wrap { position: absolute; inset: 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 82%, transparent 100%); }
+.np .lyr { position: absolute; left: 0; right: 0; top: 0; padding: 156px 8px 280px;
+  transition: transform .55s cubic-bezier(.22, 1, .36, 1); will-change: transform; }
+.np .ln { font-size: 28px; font-weight: 700; line-height: 1.26; letter-spacing: -.022em; margin: 0 0 24px;
+  color: rgba(255,255,255,.48); opacity: .44; transform: scale(.93); transform-origin: 0 50%;
+  transition: opacity .42s ease, transform .5s cubic-bezier(.22, 1, .36, 1), color .35s ease, filter .45s ease; }
+.np.rich .ln { filter: blur(1.6px); }
+.np.rich .ln.d1 { filter: blur(.6px); opacity: .62; }
+.np.rich .ln.d2 { filter: blur(1.2px); opacity: .46; }
+.np .ln.past { opacity: .24; }
+.np.rich .ln.past { filter: blur(2px); }
+.np.rich .ln.past.d1 { opacity: .36; filter: blur(.9px); }
+.np .ln.act { opacity: 1; transform: scale(1); filter: none !important; color: rgba(255,255,255,.46); }
+.np .ln.act.line-only { color: #fff; text-shadow: 0 0 24px rgba(255,255,255,.35); }
 .np .ln.duet { text-align: right; transform-origin: 100% 50%; }
-.np .ln.plain { opacity: .5; transform: scale(.85); color: #ddd; }
-.np .ln .w { white-space: pre; }
-.np .ln.act .w.sung { color: #fff; }
+.np .ln.plain { opacity: .72; transform: none; filter: none !important; color: rgba(255,255,255,.88); }
+.np .ln .w { display: inline; white-space: pre; transition: text-shadow .25s ease; }
+.np .ln.act .w.sung { color: #fff; text-shadow: 0 1px 20px rgba(255,255,255,.4), 0 2px 10px rgba(0,0,0,.18); }
 .np .ln.act .w.cur { color: transparent; -webkit-background-clip: text; background-clip: text;
-  background-image: linear-gradient(90deg, #fff 45%, #76767c 55%); background-size: 220% 100%; background-position: 100% 0; }
-.np .ln .bgv { display: block; font-size: 17px; font-weight: 600; color: #6e6e73; margin-top: 2px; }
-.np .ln.act .bgv { color: #d0d0d4; }
-.np .upn { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); }
-.np .upn h3 { font-size: 13px; color: #aaa; font-weight: 600; margin: 0 0 10px 12px; letter-spacing: .5px; text-transform: uppercase; }
-.np .upn .item { font-size: 14px; }
-.np .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #777; font-size: 18px; }
-.np .clock { position: absolute; right: 28px; top: 16px; font-size: 15px; color: rgba(255,255,255,.8); }
-.np .drift { display: flex; flex-direction: column; align-items: center; }
+  background-image: linear-gradient(90deg, #fff 44%, rgba(255,255,255,.46) 56%);
+  background-size: 230% 100%; background-position: 100% 0;
+  filter: drop-shadow(0 0 12px rgba(255,255,255,.32)); }
+.np .ln .bgv { display: block; font-size: 18px; font-weight: 600; color: rgba(255,255,255,.48); margin-top: 4px; letter-spacing: -.01em; }
+.np .ln.act .bgv { color: rgba(255,255,255,.84); }
+
+/* Interlude breathing dots (•••) */
+.np .ln.inter { display: flex; gap: 10px; align-items: center; height: 28px; margin: 4px 0 22px; opacity: 0;
+  transform: scale(.75); filter: none !important; transition: opacity .45s ease, transform .45s ease; }
+.np .ln.inter.act { opacity: 1; transform: scale(1); }
+.np .ln.inter i { width: 11px; height: 11px; border-radius: 50%; background: rgba(255,255,255,.32);
+  transition: background-color .35s ease, transform .35s ease, box-shadow .35s ease; }
+.np .ln.inter.act i.lit { background: #fff; transform: scale(1.18); box-shadow: 0 0 14px rgba(255,255,255,.55); }
+
+.np .panel-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; color: rgba(255,255,255,.48); font-size: 16px; font-weight: 500; }
+.np .panel-empty .ic { font-size: 34px; opacity: .5; }
+
+/* ---- Up Next queue panel ---- */
+.np .upn-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 38px 0 24px; }
+.np .upn-hd { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 12px;
+  border-bottom: 1px solid rgba(255,255,255,.1); margin-bottom: 10px; flex: none; }
+.np .upn-hd h3 { margin: 0; font-size: 16px; font-weight: 700; color: rgba(255,255,255,.94); letter-spacing: -.01em; }
+.np .upn-sub { font-size: 12px; color: rgba(255,255,255,.52); font-weight: 500; }
+.np .upn-vp { position: relative; flex: 1; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 88%, transparent 100%); }
+.np .upn-list { transition: transform .28s cubic-bezier(.22, 1, .36, 1); padding-bottom: 80px; }
+.np .qi { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px;
+  transition: background-color .15s ease, transform .15s ease; }
+.np .qi .qart { width: 42px; height: 42px; border-radius: 7px; object-fit: cover; flex: none; background: rgba(255,255,255,.1); }
+.np .qi .qtx { flex: 1; min-width: 0; }
+.np .qi .qa { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np .qi .qb { font-size: 12px; color: rgba(255,255,255,.58); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np .qi .qd { font-size: 11.5px; color: rgba(255,255,255,.46); font-variant-numeric: tabular-nums; flex: none; }
+.np .qi.focus { background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.24); }
+.np .qi.focus .qa { color: #fff; }
+.np .qi.focus .qb, .np .qi.focus .qd { color: rgba(255,255,255,.82); }
+
+.np .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: rgba(255,255,255,.55); font-size: 18px; font-weight: 500; }
+.np .clock { position: absolute; right: 26px; top: 18px; font-size: 13px; font-weight: 500;
+  color: rgba(255,255,255,.58); font-variant-numeric: tabular-nums; transition: opacity .35s; }
 .np .float { will-change: transform; }
 `);
 
@@ -118,9 +263,9 @@
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
     const ps = [...doc.getElementsByTagName('p')];
     const lead = ps.length && ps[0].getAttribute('ttm:agent');
-    return ps.map((p) => {
+    const raw = ps.map((p) => {
       const line = { s: ms(p.getAttribute('begin')), e: ms(p.getAttribute('end')), words: merge(leaves(p, [])), bg: null };
-      if (isNaN(line.e)) line.e = line.s + 5000;
+      if (isNaN(line.e) && line.s >= 0) line.e = line.s + 5000;
       const agent = p.getAttribute('ttm:agent');
       line.duet = !!(lead && agent && agent !== lead);
       const bg = [...p.getElementsByTagName('*')].find((n) => isSpan(n) && isBg(n));
@@ -129,9 +274,26 @@
         line.bg = { s: ms(bg.getAttribute('begin')) || (bw[0] && bw[0].s), e: ms(bg.getAttribute('end')) || (bw.length && bw[bw.length - 1].e),
           text: bw.length ? bw.map((w) => w.t).join(' ') : bg.textContent.trim() };
       }
-      if (!line.words.length) line.text = p.textContent.replace(/\s+/g, ' ').trim();   // line-timed lyrics
+      if (!line.words.length) line.text = p.textContent.replace(/\s+/g, ' ').trim();
       return line;
     }).filter((l) => l.words.length || l.text);
+
+    // Insert Apple Music style interlude dots (•••) before long intros or instrumental gaps (>= 4.5 s).
+    const out = [];
+    for (let i = 0; i < raw.length; i++) {
+      const cur = raw[i];
+      if (i === 0 && cur.s >= 5000) {
+        out.push({ interlude: true, s: 500, e: cur.s - 300, words: [] });
+      } else if (i > 0) {
+        const prev = raw[i - 1];
+        const prevEnd = Math.max(prev.e || 0, prev.bg ? prev.bg.e || 0 : 0);
+        if (prev.s >= 0 && cur.s >= 0 && cur.s - prevEnd >= 4500) {
+          out.push({ interlude: true, s: prevEnd + 400, e: cur.s - 300, words: [] });
+        }
+      }
+      out.push(cur);
+    }
+    return out;
   }
 
   const lyricsCache = new Map();
@@ -158,55 +320,166 @@
     s.el.classList.add('full', 'np');
     s.ghostNav = true;
     const mk = T.mk();
-    const bgA = h('canvas', { class: 'bg', width: 64, height: 36 }), bgB = h('canvas', { class: 'bg', width: 64, height: 36 });
-    s.el.insertBefore(bgB, s.page);
-    s.el.insertBefore(bgA, bgB);
+
+    const applyRich = () => s.el.classList.toggle('rich', isRich());
+    applyRich();
+    T.onPlayerPrefs = applyRich;
+
+    // ---- Dynamic mesh backdrop: two slots for smooth cross-fade on track change
+    function makeSlot() {
+      const base = h('canvas', { class: 'base', width: 64, height: 36 });
+      const orbs = [1, 2, 3, 4].map((n) => h('canvas', { class: 'orb o' + n, width: 48, height: 48 }));
+      const el = h('div', 'slot', base, ...orbs);
+      return { el, base, orbs };
+    }
+    const slotA = makeSlot(), slotB = makeSlot();
+    const mesh = h('div', 'mesh', slotA.el, slotB.el);
+    s.el.insertBefore(mesh, s.page);
     s.el.insertBefore(h('div', 'veil'), s.page);
 
-    const cover = h('div', 'cover'), ti = h('div', 'ti'), live = h('div', 'live', 'LIVE');
-    const ar = h('div', 'ar');                                 // just a caption for now: focus skips it
-    const btn = (icon, cls, run) => h('div', { class: 'tb f ' + (cls || ''), onok: run }, T.icon(icon));
-    const bShuffle = btn('shuffle', 'sm', () => { mk.shuffleMode = mk.shuffleMode ? 0 : 1; sync(); T.toast(mk.shuffleMode ? T.t('Перемешивание включено') : T.t('Перемешивание выключено')); });
-    const bPrev = btn('prev', '', () => (mk.currentPlaybackTime > 8 ? mk.seekToTime(0) : mk.skipToPreviousItem()));
-    const bPlay = btn('pause', 'big', () => (mk.playbackState === 2 ? mk.pause() : mk.play()));
-    const bNext = btn('next', '', () => mk.skipToNextItem());
-    // Favourite = Apple's own star: POST/DELETE /v1/me/favorites, state from the song's rating (1).
-    let favId = '';
-    const bFav = btn('favorite', 'sm fav', async () => {
+    // ---- Left column: artwork, left-aligned metadata + star/more, progress bar, transport, utilities
+    const live = h('div', 'live', 'LIVE');
+    live.hidden = true;
+    const cover = h('div', 'cover');
+    const coverWrap = h('div', 'cover-wrap', cover);
+    const ti = h('div', 'ti');
+    const tiEx = T.icon('explicit', 'ti-ex');
+    tiEx.hidden = true;
+    const ar = h('div', 'ar');
+
+    let favId = '', favOn = false;
+    const paintFav = () => {
+      bFav.classList.toggle('on', favOn);
+      bFav.replaceChildren(T.icon(favOn ? 'favorite' : 'favorite_off'));
+    };
+    const bFav = h('div', { class: 'mab fav f', onok: async () => {
       if (!favId) return;
-      const on = !bFav.classList.contains('on');
+      const on = !favOn;
       try {
         await T.setFavorite(favId, on);
-        bFav.classList.toggle('on', on);
+        favOn = on;
+        paintFav();
         T.toast(on ? T.t('Добавлено в избранное') : T.t('Убрано из избранного'));
       } catch (e) { T.toast(T.t('Не получилось: ') + T.plain(e && (e.errorCode || e.message))); }
+    } }, T.icon('favorite_off'));
+    T.onFavorite = (id, on) => { if (id === favId) { favOn = on !== false; paintFav(); } };
+
+    const bMore = h('div', { class: 'mab f', onok: () => openNowMenu() }, T.icon('more'));
+    const metaActs = h('div', 'meta-acts row', bFav, bMore);
+    const metaRow = h('div', 'meta-row', h('div', 'titles', h('div', 'ti-line', ti, tiEx), ar), metaActs);
+
+    // Progress bar (elapsed on left, remaining "-M:SS" on right)
+    const fill = h('div', 'fill'), tNow = h('span', null, '0:00'), tRem = h('span', null, '-0:00');
+    const pr = h('div', { class: 'pr f row', onok: () => bPlay._onok() }, h('div', 'bar', fill), h('div', 'tm', tNow, tRem));
+
+    // Main transport: Prev / Play-Pause / Next
+    const tbtn = (icon, cls, run) => h('div', { class: 'tb f ' + (cls || ''), onok: run }, T.icon(icon));
+    const bPrev = tbtn('prev', '', () => (mk.currentPlaybackTime > 8 ? mk.seekToTime(0) : mk.skipToPreviousItem()));
+    const bPlay = tbtn('pause', 'big', () => (mk.playbackState === 2 ? mk.pause() : mk.play()));
+    const bNext = tbtn('next', '', () => mk.skipToNextItem());
+    const trRow = h('div', 'tr row', bPrev, bPlay, bNext);
+
+    // Bottom utility bar: Shuffle / Lyrics / Up Next / Repeat
+    const ubtn = (icon, run) => h('div', { class: 'ub f', onok: run }, T.icon(icon));
+    const bShuffle = ubtn('shuffle', () => {
+      mk.shuffleMode = mk.shuffleMode ? 0 : 1;
+      sync();
+      T.toast(mk.shuffleMode ? T.t('Перемешивание включено') : T.t('Перемешивание выключено'));
     });
-    T.onFavorite = (id, on) => { if (id === favId) bFav.classList.toggle('on', on !== false); };
-    const bRepeat = btn('repeat', 'sm', () => { mk.repeatMode = (mk.repeatMode + 1) % 3; sync(); T.toast([T.t('Повтор выключен'), T.t('Повтор песни'), T.t('Повтор всего')][mk.repeatMode]); });
-    let showLyr = false;
-    try { showLyr = localStorage.getItem(LYRICS_PREF) === '1'; } catch (e) {}
-    s.el.classList.toggle('nolyr', !showLyr);
-    const bLyr = btn('lyrics', 'sm', () => {
-      showLyr = !showLyr;
-      try { localStorage.setItem(LYRICS_PREF, showLyr ? '1' : '0'); } catch (e) {}
-      s.el.classList.toggle('nolyr', !showLyr);
-      bLyr.classList.toggle('on', showLyr);
-      loadLyrics();
+
+    let panelMode = 'none';
+    try {
+      const saved = localStorage.getItem(PANEL_PREF);
+      if (saved === 'lyrics' || saved === 'queue' || saved === 'none') panelMode = saved;
+      else if (localStorage.getItem(LYRICS_PREF) === '1') panelMode = 'lyrics';
+    } catch (e) {}
+
+    function setPanel(mode) {
+      panelMode = panelMode === mode ? 'none' : mode;
+      try {
+        localStorage.setItem(PANEL_PREF, panelMode);
+        localStorage.setItem(LYRICS_PREF, panelMode === 'lyrics' ? '1' : '0');
+      } catch (e) {}
+      applyPanel();
+    }
+    const bLyr = ubtn('lyrics', () => setPanel('lyrics'));
+    const bQueue = ubtn('queue', () => setPanel('queue'));
+    const bRepeat = ubtn('repeat', () => {
+      mk.repeatMode = (mk.repeatMode + 1) % 3;
+      sync();
+      T.toast([T.t('Повтор выключен'), T.t('Повтор песни'), T.t('Повтор всего')][mk.repeatMode]);
     });
-    bLyr.classList.toggle('on', showLyr);
-    const fill = h('div', 'fill'), tNow = h('span', null, '0:00'), tDur = h('span', null, '0:00');
-    const pr = h('div', { class: 'pr f row', onok: () => bPlay._onok() }, h('div', 'bar', fill), h('div', 'tm', tNow, tDur));
-    const chrome = h('div', 'chrome', h('div', 'tr row', bFav, bShuffle, bPrev, bPlay, bNext, bRepeat, bLyr), pr);
-    const drift = h('div', 'drift', live, cover, ti, ar);
+    const utilRow = h('div', 'util row', bShuffle, bLyr, bQueue, bRepeat);
+
+    const chrome = h('div', 'chrome', pr, trRow, utilRow);
+    const drift = h('div', 'drift', live, coverWrap, metaRow);
     const left = h('div', 'left', drift, chrome);
-    const lyr = h('div', 'lyr'), right = h('div', 'right', lyr);
+
+    // ---- Right column: Lyrics view + Up Next queue view
+    const lyr = h('div', 'lyr');
+    const lyrEmpty = h('div', 'panel-empty', T.icon('lyrics'), h('div', null, T.t('Текст недоступен')));
+    lyrEmpty.hidden = true;
+    const lyrWrap = h('div', 'lyr-wrap', lyr, lyrEmpty);
+
+    const upnSub = h('span', 'upn-sub');
+    const upnList = h('div', 'upn-list');
+    const upnVp = h('div', 'upn-vp', upnList);
+    const upnEmpty = h('div', 'panel-empty', T.icon('queue'), h('div', null, T.t('Очередь пуста')));
+    upnEmpty.hidden = true;
+    const upnWrap = h('div', 'upn-wrap', h('div', 'upn-hd', h('h3', null, T.t('Далее')), upnSub), upnVp, upnEmpty);
+
+    const right = h('div', 'right', lyrWrap, upnWrap);
     const empty = h('div', 'empty', T.t('Сейчас ничего не играет'));
     const clock = h('div', 'clock');
     s.page.append(left, right, empty, clock);
 
-    // Seek with left/right on the bar.
-    // Scrubbing: every press moves a target by 10 s, shown at once; the one real seek follows 0.6 s
-    // after the last press (a seek per press made the player stall and stutter through the tunnel).
+    function applyPanel() {
+      const split = panelMode !== 'none';
+      s.el.classList.toggle('split', split);
+      s.el.classList.toggle('single', !split);
+      bLyr.classList.toggle('on', panelMode === 'lyrics');
+      bQueue.classList.toggle('on', panelMode === 'queue');
+      lyrWrap.hidden = panelMode !== 'lyrics';
+      upnWrap.hidden = panelMode !== 'queue';
+      if (panelMode === 'lyrics') loadLyrics();
+      else {
+        clearTimeout(tickTimer);
+        if (panelMode === 'queue') renderQueue();
+      }
+      // If focus was inside the queue panel when it closed, return focus to Play/Pause.
+      if (panelMode !== 'queue' && right.contains(T.cur())) T.focus(bPlay);
+      setTimeout(() => { marquee(ti); marquee(ar); if (idle()) center(); }, 60);
+    }
+
+    // ---- Context menu for the current track (More ••• button)
+    function openNowMenu() {
+      const np = mk.nowPlayingItem;
+      if (!np) return;
+      const a = np.attributes || {};
+      const songId = np.songId || (a.playParams && a.playParams.catalogId) || (/^\d+$/.test(np.id) ? np.id : '');
+      const items = [];
+      if (favId) {
+        items.push({ label: favOn ? T.t('Убрать из избранного') : T.t('Добавить в избранное'),
+          run: () => bFav._onok() });
+      }
+      if (songId) {
+        items.push({ label: T.t('Добавить в медиатеку'), run: () => T.addToLibrary({ type: 'songs', id: songId }) });
+        items.push({ label: T.t('Станция по песне'), run: () => T.play({ type: 'stations', id: 'ra.' + songId }) });
+      }
+      const artistId = (np.relationships && np.relationships.artists && np.relationships.artists.data && np.relationships.artists.data[0] && np.relationships.artists.data[0].id)
+        || (a.playParams && a.playParams.artistId);
+      if (artistId) {
+        items.push({ label: T.t('Открыть артиста'), run: () => T.open('artist', { item: { id: artistId, type: 'artists', attributes: { name: a.artistName || np.artistName } } }) });
+      }
+      const albumId = (np.relationships && np.relationships.albums && np.relationships.albums.data && np.relationships.albums.data[0] && np.relationships.albums.data[0].id)
+        || (a.playParams && a.playParams.albumId);
+      if (albumId) {
+        items.push({ label: T.t('Открыть альбом'), run: () => T.open('album', { item: { id: albumId, type: 'albums', attributes: { name: a.albumName || np.albumName, artwork: a.artwork || np.artwork } } }) });
+      }
+      if (items.length) T.menu(a.name || np.title || '', items);
+    }
+
+    // ---- Seek with left/right on the progress bar (debounced 0.6 s to avoid HLS stalls)
     let scrubTo = null, scrubTimer = 0, seekingTo = null, seekUntil = 0;
     pr._onkey = (k) => {
       if (k !== 'left' && k !== 'right') return false;
@@ -214,15 +487,14 @@
       if (!dur) return true;
       const from = scrubTo != null ? scrubTo : seekingTo != null ? seekingTo : pos() / 1000;
       scrubTo = Math.max(0, Math.min(dur - 1, from + (k === 'right' ? 10 : -10)));
-      fill.style.transition = 'transform .25s ease-out';      // the knob glides to the new spot
+      fill.style.transition = 'transform .22s ease-out';
       fill.style.transform = 'scaleX(' + (scrubTo / dur) + ')';
       tNow.textContent = T.dur(scrubTo * 1000);
+      tRem.textContent = '-' + T.dur(Math.max(0, (dur - scrubTo) * 1000));
       clearTimeout(scrubTimer);
       scrubTimer = setTimeout(() => {
         const t = scrubTo;
         scrubTo = null;
-        // The player needs a second or so to get there and keeps reporting the old time meanwhile:
-        // trust the target until it arrives (or 6 s pass), or the next press counts from the old spot.
         seekingTo = t;
         seekUntil = performance.now() + 6000;
         jump(t * 1000);
@@ -232,53 +504,85 @@
       return true;
     };
 
-    // ---- idle chrome: controls fade after a while, the first key only brings them back
+    // ---- Idle chrome: controls fade gently; first key wakes them, left/right while idle skips tracks
     let idleTimer = 0;
     const idle = () => s.el.classList.contains('idle');
-    // Without its controls the cover block sits in the true middle: shift by what is left visible.
-    // Offsets inside the left column, whichever ancestors sit in between (the drift wrapper).
-    const yIn = (el) => { let t = 0; for (let e = el; e && e !== left; e = e.offsetParent) t += e.offsetTop; return t; };
     function center() {
-      const top = yIn(live.hidden ? cover : live), bottom = yIn(ar) + ar.offsetHeight;
-      const mid = (top + bottom) / 2;
+      const mid = drift.offsetTop + drift.offsetHeight / 2;
       left.style.transformOrigin = '50% ' + mid + 'px';
-      left.style.setProperty('--dy', (left.clientHeight / 2 - mid) + 'px');
+      left.style.setProperty('--dy', (left.clientHeight / 2 - mid - 6) + 'px');
+      left.style.setProperty('--sc', panelMode === 'none' ? '1.08' : '1.02');
     }
     function goIdle() {
+      if (panelMode === 'queue' && right.contains(T.cur())) return;
       center();
       s.el.classList.add('idle');
-      if (s.el.contains(T.cur())) T.focus(bPlay);              // back from idle lands on play/pause
+      if (s.el.contains(T.cur()) && !right.contains(T.cur())) T.focus(bPlay);
     }
     const wake = () => {
       s.el.classList.remove('idle');
       lastFill = -1;
       paintProgress();
       clearTimeout(idleTimer);
-      idleTimer = setTimeout(goIdle, T.cur() === pr ? 15000 : CHROME_MS);   // more time while scrubbing
+      const wait = T.cur() === pr ? 15000 : (panelMode === 'queue' && right.contains(T.cur()) ? 20000 : CHROME_MS);
+      idleTimer = setTimeout(goIdle, wait);
     };
+
+    // Left/Right bridging between left player column and right Up Next queue list
+    function queueFocusables() { return [...upnList.querySelectorAll('.qi.f')]; }
+    function ensureQueueScroll(el) {
+      if (!el || !upnList.contains(el)) return;
+      const top = el.offsetTop, hgt = el.offsetHeight, H = upnVp.clientHeight;
+      let y = upnList._y || 0;
+      if (top - y < 24) y = Math.max(0, top - 24);
+      else if (top + hgt - y > H - 40) y = top + hgt - H + 40;
+      y = Math.max(0, Math.min(y, Math.max(0, upnList.scrollHeight - H)));
+      upnList._y = y;
+      upnList.style.transform = 'translateY(' + (-y) + 'px)';
+    }
+
     s.onkey = (k) => {
-      if (k === 'back') return false;
+      if (k === 'back') {
+        if (panelMode === 'queue' && right.contains(T.cur())) { T.focus(bQueue); wake(); return true; }
+        return false;
+      }
       if (idle()) {
-        if (k === 'left' || k === 'right') {                   // controls hidden: arrows switch tracks
+        if (k === 'left' || k === 'right') {
           if (k === 'right') mk.skipToNextItem();
           else if (mk.currentPlaybackTime > 8) mk.seekToTime(0);
           else mk.skipToPreviousItem();
           return true;
         }
         wake();
-        return k === 'ok' || k === 'hold';                     // OK only shows them; Up/Down also move on
+        return k === 'ok' || k === 'hold';
       }
       wake();
+      // Navigate seamlessly into/out of Up Next queue list with Right / Left
+      if (panelMode === 'queue') {
+        const curEl = T.cur();
+        if (right.contains(curEl)) {
+          if (k === 'left') { T.focus(bQueue); return true; }
+          if (k === 'right') return true;
+        } else if (k === 'right' && left.contains(curEl) && curEl !== pr) {
+          const row = curEl.closest('.row');
+          const rowItems = row ? [...row.querySelectorAll('.f')].filter((e) => !e.closest('[hidden]')) : [];
+          if (rowItems.length && rowItems[rowItems.length - 1] === curEl) {
+            const qf = queueFocusables();
+            if (qf.length) { T.focus(qf[0]); ensureQueueScroll(qf[0]); return true; }
+          }
+        }
+      }
       return false;
     };
-    s.marquee = marquee;                                       // (for tools/cdp.mjs experiments)
+
+    s.marquee = marquee;
     s.onshow = () => {
+      applyRich();
       clockTick();
       marquee(ti);
       marquee(ar);
       driftStep();
       if (T.calmNext) {
-        // Opened because something started playing: cover and captions only, controls on the first key.
         T.calmNext = false;
         clearTimeout(idleTimer);
         s.el.classList.add('noanim');
@@ -286,12 +590,11 @@
         T.focus(bPlay);
         requestAnimationFrame(() => requestAnimationFrame(() => s.el.classList.remove('noanim')));
       } else wake();
-      // Arriving by the tab bar keeps focus up there; Play is where Down will land.
       if (!s.el.contains(T.cur())) { if (T.inNav()) s.focusEl = bPlay; else T.focus(bPlay); }
       relayout();
     };
 
-    // ---- clock in the corner, once a minute
+    // ---- Clock in the top-right corner, updated once a minute
     let clockTimer = 0;
     function clockTick() {
       const d = new Date();
@@ -300,11 +603,7 @@
       clockTimer = setTimeout(clockTick, (60 - d.getSeconds()) * 1000 + 50);
     }
 
-    // ---- playback clock: anchored to the player, interpolated between its updates
-    // MusicKit rounds currentPlaybackTime to whole seconds (its default timing mode): anchoring on it
-    // pulled the bar and the time back by up to half a second every few seconds. The player under it
-    // keeps the exact time, so that is read instead. Should it be missing (another MusicKit build), the
-    // clock re-anchors only when the rounded second turns over: the true time is then just past the half.
+    // ---- Playback clock: anchored to the exact underlying player time, interpolated smoothly
     let anchorPos = 0, anchorWall = 0;
     const playing = () => mk.playbackState === 2;
     const pos = () => anchorPos + (playing() ? performance.now() - anchorWall : 0);
@@ -317,14 +616,9 @@
       return null;
     }
     const playerTime = () => { const t = exactTime(); return t != null ? t : mk.currentPlaybackTime || 0; };
-    function anchor(ms) { anchorPos = ms != null ? ms : playerTime() * 1000; anchorWall = performance.now(); }
-    // A seek or another song: the clock moves there and the screen follows, backwards included.
-    function jump(ms) { anchor(ms); shownPos = -1; }
+    function anchor(msVal) { anchorPos = msVal != null ? msVal : playerTime() * 1000; anchorWall = performance.now(); }
+    function jump(msVal) { anchor(msVal); shownPos = -1; }
 
-    // Progress: the bar and the time are painted by the shared tick (see driftStep), only while the
-    // controls are on screen and only when the fill moved a quarter pixel or more. A CSS transition
-    // across the whole song kept the page restyling 60 times a second, hidden controls included.
-    // What the bar and the time show never steps back by a correction: it waits for the clock instead.
     let lastFill = -1, shownPos = -1;
     function shown() {
       const p = pos();
@@ -336,122 +630,234 @@
       if (scrubTo != null || idle()) return;
       const dur = (mk.currentPlaybackDuration || 0) * 1000, at = shown();
       const f = dur ? Math.min(1, at / dur) : 0;
-      if (Math.abs(f - lastFill) * 320 >= 0.25) {
+      if (Math.abs(f - lastFill) * 280 >= 0.25) {
         lastFill = f;
         fill.style.transform = 'scaleX(' + f.toFixed(4) + ')';
       }
-      const now = T.dur(at);
-      if (tNow.textContent !== now) tNow.textContent = now;
+      const nowStr = T.dur(at);
+      if (tNow.textContent !== nowStr) tNow.textContent = nowStr;
+      const remStr = dur ? '-' + T.dur(Math.max(0, dur - at)) : '';
+      if (tRem.textContent !== remStr) tRem.textContent = remStr;
     }
     function progress() {
       if (scrubTo != null) return;
       const dur = (mk.currentPlaybackDuration || 0) * 1000;
       fill.style.transition = 'none';
-      tDur.textContent = dur ? T.dur(dur) : '';
+      tRem.textContent = dur ? '-' + T.dur(Math.max(0, dur - shown())) : '';
       lastFill = -1;
       paintProgress();
     }
 
-    // ---- background from the cover: a 64×36 blurred paint, stretched by the GPU for free
-    let front = bgA, bgFor = '';
-    function paintBackground(art) {
-      const url = T.art(art, 120);
+    // ---- Dynamic mesh backdrop painted from quadrants of the cover (no CORS / getImageData needed)
+    let frontSlot = slotA, bgFor = '';
+    function paintMesh(art) {
+      const url = T.art(art, 160);
       if (!url || url === bgFor) return;
       bgFor = url;
+      const fallbackColor = T.color(art);
       const img = new Image();
       img.onload = () => {
-        const back = front === bgA ? bgB : bgA, c = back.getContext('2d');
-        c.filter = 'blur(5px) saturate(1.5) brightness(.75)';
-        c.fillStyle = '#050505';
-        c.fillRect(0, 0, 64, 36);
-        c.drawImage(img, 0, img.height * 0.2, img.width, img.height * 0.56, -10, -10, 84, 56);
-        back.classList.add('on');
-        front.classList.remove('on');
-        front = back;
+        const back = frontSlot === slotA ? slotB : slotA;
+        const bc = back.base.getContext('2d');
+        bc.filter = 'blur(8px) saturate(2.1) brightness(.76)';
+        bc.fillStyle = fallbackColor;
+        bc.fillRect(0, 0, 64, 36);
+        bc.drawImage(img, 0, 0, img.width, img.height, -12, -12, 88, 60);
+
+        // Four vivid orbs sampled from four overlapping regions of the album cover
+        const crops = [
+          [0, 0, .62, .62, 'blur(7px) saturate(2.4) brightness(.95)'],
+          [.38, 0, .62, .62, 'blur(7px) saturate(2.2) brightness(.88)'],
+          [0, .38, .62, .62, 'blur(8px) saturate(2.3) brightness(.85)'],
+          [.38, .38, .62, .62, 'blur(8px) saturate(2.1) brightness(.88)'],
+        ];
+        back.orbs.forEach((canvas, idx) => {
+          const [rx, ry, rw, rh, flt] = crops[idx];
+          const ctx = canvas.getContext('2d');
+          ctx.clearRect(0, 0, 48, 48);
+          ctx.save();
+          ctx.filter = flt;
+          ctx.drawImage(img, img.width * rx, img.height * ry, img.width * rw, img.height * rh, -6, -6, 60, 60);
+          ctx.restore();
+          // Soft radial feather so orbs blend seamlessly without hard edges
+          ctx.globalCompositeOperation = 'destination-in';
+          const g = ctx.createRadialGradient(24, 24, 4, 24, 24, 24);
+          g.addColorStop(0, 'rgba(255,255,255,1)');
+          g.addColorStop(0.65, 'rgba(255,255,255,.55)');
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, 48, 48);
+          ctx.globalCompositeOperation = 'source-over';
+        });
+
+        back.el.classList.add('on');
+        frontSlot.el.classList.remove('on');
+        frontSlot = back;
       };
       img.src = url;
     }
 
-    // ---- lyrics
+    // ---- Lyrics rendering & depth-of-field word-synced ticker
     let lines = null, lineEls = [], active = -1, tickTimer = 0, lyricsId = '';
     function showLyrics(list) {
       lines = list;
       active = -1;
+      lyrEmpty.hidden = true;
       lineEls = list.map((l) => {
-        const el = h('div', 'ln' + (l.duet ? ' duet' : '') + (l.s >= 0 ? '' : ' plain'));
-        if (l.words.length) l.words.forEach((w, i) => { el.append(w.el = h('span', 'w', w.t)); if (i < l.words.length - 1) el.append(' '); });
-        else el.append(l.text);
+        if (l.interlude) {
+          const el = h('div', 'ln inter', h('i'), h('i'), h('i'));
+          l.dots = [...el.children];
+          return el;
+        }
+        const isPlain = !(l.s >= 0);
+        const lineOnly = !isPlain && !l.words.length;
+        const el = h('div', 'ln' + (l.duet ? ' duet' : '') + (isPlain ? ' plain' : '') + (lineOnly ? ' line-only' : ''));
+        if (l.words.length) {
+          l.words.forEach((w, i) => {
+            el.append(w.el = h('span', 'w', w.t));
+            if (i < l.words.length - 1) el.append(' ');
+          });
+        } else {
+          el.append(l.text);
+        }
         if (l.bg) el.append(h('span', 'bgv', l.bg.text));
         return el;
       });
       lyr.replaceChildren(...lineEls);
-      scrollTo(0, false);
+      scrollLyrics(0, false);
       tick();
     }
 
-    function upNext() {
-      lines = null;
-      const items = (mk.queue && mk.queue.items) || [], at = (mk.queue && mk.queue.position) || 0;
-      const next = items.slice(at + 1, at + 8);
-      lyr.style.transform = '';
-      lyr.replaceChildren(next.length ? h('div', 'upn', h('h3', null, T.t('Далее')), h('div', 'list', next.map((it) =>
-        h('div', 'item', h('div', 'tx', h('div', 'a', it.title || (it.attributes && it.attributes.name) || ''),
-          h('div', 'b', it.artistName || (it.attributes && it.attributes.artistName) || '')))))) : '');
-    }
-
-    function scrollTo(i, animate) {
+    function scrollLyrics(i, animate) {
       const el = lineEls[i];
-      const y = el ? el.offsetTop - right.clientHeight * 0.3 : 0;
+      const y = el ? el.offsetTop - right.clientHeight * 0.31 : 0;
       lyr.style.transition = animate === false ? 'none' : '';
       lyr.style.transform = 'translateY(' + (-Math.max(0, y)) + 'px)';
     }
 
-    // Light the line and words due now, then sleep until the next word or line changes anything.
+    function updateDistances(focusIdx) {
+      for (let i = 0; i < lineEls.length; i++) {
+        const el = lineEls[i], d = Math.abs(i - focusIdx);
+        el.classList.toggle('d1', d === 1);
+        el.classList.toggle('d2', d === 2);
+      }
+    }
+
     function tick() {
       clearTimeout(tickTimer);
-      if (!lines || s.el.hidden) return;
+      if (!lines || s.el.hidden || panelMode !== 'lyrics') return;
       const t = pos() + LEAD_MS;
       let passed = -1;
-      for (let i = 0; i < lines.length; i++) { if (lines[i].s >= 0 && lines[i].s <= t) passed = i; else if (lines[i].s > t) break; }
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].s >= 0 && lines[i].s <= t) passed = i;
+        else if (lines[i].s > t) break;
+      }
       const L = lines[passed];
-      const now = L && t <= Math.max(L.e, L.bg ? L.bg.e || 0 : 0) + 250 ? passed : -1;
+      const endOfL = L ? Math.max(L.e || 0, L.bg ? L.bg.e || 0 : 0) : 0;
+      const now = L && t <= endOfL + (L.interlude ? 0 : 280) ? passed : -1;
+
       if (now !== active) {
         if (active >= 0) {
           lineEls[active].classList.remove('act');
-          lines[active].words.forEach((w) => { w.el.className = 'w'; w.el.style.transition = ''; w.el.style.backgroundPosition = ''; });
+          if (lines[active].words) {
+            lines[active].words.forEach((w) => {
+              w.state = null;
+              w.el.className = 'w';
+              w.el.style.transition = '';
+              w.el.style.backgroundPosition = '';
+            });
+          }
+          if (lines[active].dots) lines[active].dots.forEach((d) => d.classList.remove('lit'));
         }
         active = now;
         lineEls.forEach((el, i) => el.classList.toggle('past', i < passed && i !== active));
         if (active >= 0) lineEls[active].classList.add('act');
-        if (passed >= 0) scrollTo(active >= 0 ? active : passed);
+        const anchorIdx = active >= 0 ? active : Math.max(0, passed);
+        updateDistances(anchorIdx);
+        if (passed >= 0) scrollLyrics(anchorIdx);
       }
+
       let next = Infinity;
       if (active >= 0) {
-        for (const w of lines[active].words) {
-          const st = t >= w.e ? 'sung' : t >= w.s ? 'cur' : '';
-          if (w.state !== st) {
-            w.state = st;
-            w.el.className = 'w' + (st ? ' ' + st : '');
-            if (st === 'cur' && playing()) {
-              // The wipe across this word is one CSS transition timed to the word.
-              w.el.style.transition = 'none';
-              w.el.style.backgroundPosition = '100% 0';
-              void w.el.offsetWidth;
-              w.el.style.transition = 'background-position ' + Math.max(50, w.e - t) + 'ms linear';
-              w.el.style.backgroundPosition = '0 0';
+        if (L.interlude && L.dots) {
+          const frac = Math.max(0, Math.min(1, (t - L.s) / Math.max(1, L.e - L.s)));
+          const litCount = frac < 0.28 ? 1 : frac < 0.62 ? 2 : 3;
+          L.dots.forEach((d, idx) => d.classList.toggle('lit', idx < litCount));
+          const step = Math.max(250, (L.e - L.s) / 4);
+          next = Math.min(next, t + step, L.e + 10);
+        } else if (L.words && L.words.length) {
+          for (const w of L.words) {
+            const st = t >= w.e ? 'sung' : t >= w.s ? 'cur' : '';
+            if (w.state !== st) {
+              w.state = st;
+              w.el.className = 'w' + (st ? ' ' + st : '');
+              if (st === 'cur' && playing()) {
+                w.el.style.transition = 'none';
+                w.el.style.backgroundPosition = '100% 0';
+                void w.el.offsetWidth;
+                w.el.style.transition = 'background-position ' + Math.max(50, w.e - t) + 'ms linear';
+                w.el.style.backgroundPosition = '0 0';
+              }
             }
+            if (w.s > t) next = Math.min(next, w.s);
+            else if (w.e > t) next = Math.min(next, w.e);
           }
-          if (w.s > t) next = Math.min(next, w.s);
-          else if (w.e > t) next = Math.min(next, w.e);
+          next = Math.min(next, endOfL + 281);
+        } else {
+          next = Math.min(next, endOfL + 281);
         }
-        next = Math.min(next, Math.max(L.e, L.bg ? L.bg.e || 0 : 0) + 251);
       }
       const nl = lines.find((l) => l.s > t);
       if (nl) next = Math.min(next, nl.s);
       if (playing() && next < Infinity) tickTimer = setTimeout(tick, Math.max(20, next - t));
     }
 
-    // ---- track changes flow: the new cover fades in over the old one, the captions fade through
+    // ---- Up Next queue list (focusable & playable)
+    function renderQueue() {
+      const items = (mk.queue && mk.queue.items) || [];
+      const at = (mk.queue && mk.queue.position) || 0;
+      const upcoming = items.slice(at + 1, at + 30);
+      upnList._y = 0;
+      upnList.style.transform = '';
+      const flags = [];
+      if (mk.shuffleMode) flags.push(T.t('Перемешать'));
+      if (mk.repeatMode === 1) flags.push(T.t('Повтор песни'));
+      else if (mk.repeatMode === 2) flags.push(T.t('Повтор всего'));
+      upnSub.textContent = flags.join(' · ');
+
+      if (!upcoming.length) {
+        upnList.replaceChildren();
+        upnEmpty.hidden = false;
+        return;
+      }
+      upnEmpty.hidden = true;
+      const rows = upcoming.map((it, offset) => {
+        const idx = at + 1 + offset;
+        const a = it.attributes || {};
+        const art = a.artwork || it.artwork;
+        const title = it.title || a.name || '';
+        const artist = it.artistName || a.artistName || '';
+        const dur = a.durationInMillis || (it.playbackDuration ? it.playbackDuration * 1000 : 0);
+        const row = h('div', {
+          class: 'qi f row',
+          onfocus: (el) => ensureQueueScroll(el),
+          onok: () => {
+            if (typeof mk.changeToMediaAtIndex === 'function') {
+              mk.changeToMediaAtIndex(idx).catch(() => {});
+            } else if (it.id) {
+              T.play({ id: it.id, type: it.type || 'songs' });
+            }
+          }
+        },
+        T.img(T.art(art, 96), 'qart'),
+        h('div', 'qtx', h('div', 'qa', title), h('div', 'qb', artist)),
+        dur ? h('div', 'qd', T.dur(dur)) : null);
+        return row;
+      });
+      upnList.replaceChildren(...rows);
+    }
+
+    // ---- Track transitions: cross-fade cover & captions
     function swapCover(url) {
       if (!url) return;
       const img = h('img', { src: url, alt: '', decoding: 'async' });
@@ -459,7 +865,7 @@
       cover.append(img);
       const show = () => requestAnimationFrame(() => {
         img.style.opacity = '1';
-        setTimeout(() => { while (cover.firstChild && cover.firstChild !== img) cover.firstChild.remove(); }, 800);
+        setTimeout(() => { while (cover.firstChild && cover.firstChild !== img) cover.firstChild.remove(); }, 750);
       });
       if (img.complete) show(); else img.onload = img.onerror = show;
     }
@@ -471,11 +877,9 @@
       el._swap = setTimeout(() => { el.textContent = text; el.classList.remove('swap'); marquee(el); }, 250);
     }
 
-    // A caption too long for its line: rest 3 s, glide to its end (30 px/s), rest 3 s, fade back to
-    // the start. Moved by the same tick as the floating (below), so the two never add up frames;
-    // a 60 fps CSS marquee doubled the box's CPU while it moved. Short captions don't move at all.
+    // Marquee for long titles/artists (driven by shared low-frequency drift tick)
     const MARQ_SPEED = 30, MARQ_REST = 3000, MARQ_FADE = 400;
-    const marqs = new Map();                                   // caption → {span, d, phase, at}
+    const marqs = new Map();
     function marquee(el) {
       const text = el.textContent;
       marqs.delete(el);
@@ -489,7 +893,6 @@
       marqs.set(el, { span, d, move: mover(span, 'x', d), phase: 'rest', at: performance.now() });
       driftStep();
     }
-    // Returns true while some caption is gliding (the tick then runs twice as often).
     function marqStep(now) {
       let gliding = false;
       for (const m of marqs.values()) {
@@ -511,7 +914,7 @@
       return gliding;
     }
 
-    // ---- what is playing
+    // ---- Now Playing item update
     let itemKey = '';
     async function onItem() {
       const np = mk.nowPlayingItem;
@@ -523,43 +926,53 @@
       const art = a.artwork || np.artwork;
       swapText(ti, a.name || np.title || '');
       swapText(ar, a.artistName || np.artistName || a.curatorName || '');
+      tiEx.hidden = a.contentRating !== 'explicit';
       live.hidden = !(np.isLiveRadioStation || (np.type === 'stations' && a.isLive) || np.playbackType === 4);
-      if (idle()) center();                                    // the LIVE badge may have come or gone
+      if (idle()) center();
       if (key === itemKey) return;
       itemKey = key;
       swapCover(T.art(art, 600));
       favId = np.songId || (a.playParams && a.playParams.catalogId) || (/^\d+$/.test(np.id) ? np.id : '');
-      bFav.classList.remove('on');
+      favOn = false;
+      paintFav();
       bFav.hidden = !favId;
-      if (favId) T.isFavorite(favId).then((on) => { if (favId === (np.songId || (a.playParams && a.playParams.catalogId) || np.id)) bFav.classList.toggle('on', on); });
-      paintBackground(art);
+      if (favId) {
+        const myId = favId;
+        T.isFavorite(myId).then((on) => { if (favId === myId) { favOn = !!on; paintFav(); } });
+      }
+      paintMesh(art);
       sync();
-      return loadLyrics();
+      if (panelMode === 'lyrics') return loadLyrics();
+      if (panelMode === 'queue') renderQueue();
     }
 
-    // Lyrics only when switched on: otherwise nothing is fetched and nothing ticks.
     async function loadLyrics() {
       clearTimeout(tickTimer);
       lines = null;
       lyricsId = '';
       lyr.replaceChildren();
+      lyrEmpty.hidden = true;
       const np = mk.nowPlayingItem;
-      if (!showLyr || !np) return;
+      if (panelMode !== 'lyrics' || !np) return;
       const a = np.attributes || {};
       const id = np.songId || (a.playParams && a.playParams.catalogId) || (/^\d+$/.test(np.id) ? np.id : '');
       lyricsId = id;
       if (id && a.hasLyrics !== false) {
         const list = await lyricsFor(id);
-        if (lyricsId !== id || !showLyr) return;
+        if (lyricsId !== id || panelMode !== 'lyrics') return;
         if (list) return showLyrics(list);
       }
-      upNext();
+      lyrEmpty.hidden = false;
     }
 
     function sync() {
-      bPlay.replaceChildren(T.icon(playing() ? 'pause' : 'play'));
+      const isPlaying = playing();
+      s.el.classList.toggle('paused', !isPlaying);
+      bPlay.replaceChildren(T.icon(isPlaying ? 'pause' : 'play'));
       bShuffle.classList.toggle('on', !!mk.shuffleMode);
       bRepeat.classList.toggle('on', !!mk.repeatMode);
+      bRepeat.replaceChildren(T.icon(mk.repeatMode === 1 ? 'repeat1' : 'repeat'));
+      if (panelMode === 'queue') renderQueue();
     }
 
     let lastAnchor = 0, lastSecond = -1;
@@ -570,44 +983,46 @@
         if (Math.abs(playerTime() - seekingTo) < 2 || performance.now() > seekUntil) seekingTo = null;
         else return;
       }
-      // Re-anchor only when the clock is off (or every 5 s): the interpolated clock is smoother.
       let at = exactTime(), near = 120;
       if (at == null) {
         const r = mk.currentPlaybackTime || 0, turned = r === lastSecond + 1;
         if (r === lastSecond) return;
         lastSecond = r;
-        at = turned ? r - 0.375 : r;                          // timeupdate comes every 250 ms: mid-window
+        at = turned ? r - 0.375 : r;
         near = turned ? 200 : 650;
       }
       const off = Math.abs(pos() - at * 1000);
       if (off > near || performance.now() - lastAnchor > 5000) {
         anchor(at * 1000);
         lastAnchor = performance.now();
-        if (off > 1000) { shownPos = -1; progress(); if (lines) { active = -1; lines.forEach((l) => l.words.forEach((w) => { w.state = null; })); } tick(); }
+        if (off > 1000) {
+          shownPos = -1;
+          progress();
+          if (lines) {
+            active = -1;
+            lines.forEach((l) => l.words && l.words.forEach((w) => { w.state = null; }));
+          }
+          tick();
+        }
       }
     }, s);
-    T.on('queueItemsDidChange', () => { if (!lines) upNext(); }, s);
+    T.on('queueItemsDidChange', () => { if (panelMode === 'queue') renderQueue(); }, s);
 
     function relayout() { anchor(); onItem().then(() => { progress(); tick(); }); }
-    // An offset moved step by step from script. Chromium redoes the whole page's layering after any
-    // inline transform change (~1 ms on this box, ten times a second), but moves a layer driven by an
-    // animation directly: so each offset is a paused linear animation whose clock is set instead.
-    // Across goes on `translate`, up/down on `transform`, so the two never override each other.
+
+    // Paused WAAPI animation mover: avoids per-step relayering on embedded Chromium
     function mover(el, axis, reach) {
       reach = Math.max(1, reach);
       const at = (v) => axis === 'x' ? { translate: v + 'px 0' } : { transform: 'translateY(' + v + 'px)' };
       const an = el.animate([at(-reach), at(reach)], { duration: 1000, fill: 'both' });
       an.pause();
-      const move = (v) => { an.currentTime = (v / reach + 1) * 500; };   // v: -reach…reach px
+      const move = (v) => { an.currentTime = (v / reach + 1) * 500; };
       move(0);
       return move;
     }
 
-    // Burn-in care: the cover block (badge, cover, title, artist) and the clock float together, on one
-    // slow path (two sines, periods of a minute or two). Ten sub-pixel steps a second on two GPU layers
-    // read as a smooth drift, at the cost of ten composites a second — not a 60 fps animation.
-    // (The title's padding leaves room for its shadow: overflow:hidden, needed for the ellipsis, clips.)
-    const FLOAT_X = 12, FLOAT_Y = 8, FLOAT_PX = 97, FLOAT_PY = 131;   // reach (px), periods (s)
+    // Subtle OLED burn-in drift (cover + metadata + clock)
+    const FLOAT_X = 8, FLOAT_Y = 5, FLOAT_PX = 97, FLOAT_PY = 131;
     const floaters = [drift, clock].map((el) => {
       el.classList.add('float');
       return { mx: mover(el, 'x', FLOAT_X), my: mover(el, 'y', FLOAT_Y) };
@@ -625,6 +1040,7 @@
     }
 
     s.ondrop = () => { clearTimeout(idleTimer); clearTimeout(clockTimer); clearTimeout(tickTimer); clearTimeout(driftTimer); };
+    applyPanel();
     relayout();
     s.focusEl = bPlay;
   };
