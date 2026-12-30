@@ -19,16 +19,16 @@
   T.css(`
 .np { background: #0a0a0d; overflow: hidden; }
 
-/* ---- Dynamic fluid mesh backdrop (two cross-fading slots) ---- */
+/* ---- Dynamic fluid mesh backdrop (two cross-fading slots, noise-free multi-step downsample) ---- */
 .np .mesh { position: absolute; inset: 0; overflow: hidden; background: #0c0c10; }
 .np .slot { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s ease; }
 .np .slot.on { opacity: 1; }
-.np .slot .base { position: absolute; inset: -6%; width: 112%; height: 112%; opacity: .96; }
-.np .slot .orb { position: absolute; border-radius: 50%; opacity: .78; will-change: transform; pointer-events: none; }
-.np .slot .orb.o1 { width: 82%; height: 126%; left: -24%; top: -30%; mix-blend-mode: screen; }
-.np .slot .orb.o2 { width: 76%; height: 116%; right: -22%; top: -22%; mix-blend-mode: screen; opacity: .68; }
-.np .slot .orb.o3 { width: 86%; height: 122%; left: 6%; bottom: -46%; mix-blend-mode: lighten; opacity: .62; }
-.np .slot .orb.o4 { width: 68%; height: 100%; right: -12%; bottom: -30%; mix-blend-mode: soft-light; opacity: .7; }
+.np .slot .base { position: absolute; inset: -4%; width: 108%; height: 108%; filter: saturate(1.5) brightness(.84); }
+.np .slot .orb { position: absolute; opacity: .54; will-change: transform; pointer-events: none; }
+.np .slot .orb.o1 { width: 88%; height: 132%; left: -26%; top: -32%; }
+.np .slot .orb.o2 { width: 82%; height: 124%; right: -24%; top: -24%; opacity: .52; }
+.np .slot .orb.o3 { width: 90%; height: 128%; left: 4%; bottom: -46%; opacity: .48; }
+.np .slot .orb.o4 { width: 76%; height: 112%; right: -16%; bottom: -32%; opacity: .46; }
 .np.rich .slot.on .orb.o1 { animation: amtvOrb1 26s ease-in-out infinite alternate; }
 .np.rich .slot.on .orb.o2 { animation: amtvOrb2 31s ease-in-out infinite alternate; }
 .np.rich .slot.on .orb.o3 { animation: amtvOrb3 37s ease-in-out infinite alternate; }
@@ -328,7 +328,7 @@
     // ---- Dynamic mesh backdrop: two slots for smooth cross-fade on track change
     function makeSlot() {
       const base = h('canvas', { class: 'base', width: 64, height: 36 });
-      const orbs = [1, 2, 3, 4].map((n) => h('canvas', { class: 'orb o' + n, width: 48, height: 48 }));
+      const orbs = [1, 2, 3, 4].map((n) => h('canvas', { class: 'orb o' + n, width: 64, height: 64 }));
       const el = h('div', 'slot', base, ...orbs);
       return { el, base, orbs };
     }
@@ -648,7 +648,17 @@
       paintProgress();
     }
 
-    // ---- Dynamic mesh backdrop painted from quadrants of the cover (no CORS / getImageData needed)
+    // ---- Dynamic mesh backdrop via progressive downsampling (zero ctx.filter / blend artifacts)
+    function smoothCtx(c) {
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      return ctx;
+    }
+    const tmpA = h('canvas', { width: 24, height: 24 });
+    const tmpB = h('canvas', { width: 6, height: 6 });
+    const tmpC = h('canvas', { width: 3, height: 3 });
+
     let frontSlot = slotA, bgFor = '';
     function paintMesh(art) {
       const url = T.art(art, 160);
@@ -658,35 +668,44 @@
       const img = new Image();
       img.onload = () => {
         const back = frontSlot === slotA ? slotB : slotA;
-        const bc = back.base.getContext('2d');
-        bc.filter = 'blur(8px) saturate(2.1) brightness(.76)';
+
+        // Progressive downsample removes all text, sharp edges and JPEG speckles before upscaling
+        const cA = smoothCtx(tmpA), cB = smoothCtx(tmpB), cC = smoothCtx(tmpC);
+        cA.clearRect(0, 0, 24, 24);
+        cA.drawImage(img, 0, 0, img.width, img.height, 0, 0, 24, 24);
+        cB.clearRect(0, 0, 6, 6);
+        cB.drawImage(tmpA, 0, 0, 24, 24, 0, 0, 6, 6);
+
+        const bc = smoothCtx(back.base);
         bc.fillStyle = fallbackColor;
         bc.fillRect(0, 0, 64, 36);
-        bc.drawImage(img, 0, 0, img.width, img.height, -12, -12, 88, 60);
+        bc.drawImage(tmpB, 0, 0, 6, 6, -4, -4, 72, 44);
 
-        // Four vivid orbs sampled from four overlapping regions of the album cover
+        // Four silky color orbs from overlapping quadrants, downsampled to 3x3 then feathered radially
         const crops = [
-          [0, 0, .62, .62, 'blur(7px) saturate(2.4) brightness(.95)'],
-          [.38, 0, .62, .62, 'blur(7px) saturate(2.2) brightness(.88)'],
-          [0, .38, .62, .62, 'blur(8px) saturate(2.3) brightness(.85)'],
-          [.38, .38, .62, .62, 'blur(8px) saturate(2.1) brightness(.88)'],
+          [0, 0, 15, 15],
+          [9, 0, 15, 15],
+          [0, 9, 15, 15],
+          [9, 9, 15, 15],
         ];
         back.orbs.forEach((canvas, idx) => {
-          const [rx, ry, rw, rh, flt] = crops[idx];
-          const ctx = canvas.getContext('2d');
-          ctx.clearRect(0, 0, 48, 48);
-          ctx.save();
-          ctx.filter = flt;
-          ctx.drawImage(img, img.width * rx, img.height * ry, img.width * rw, img.height * rh, -6, -6, 60, 60);
-          ctx.restore();
-          // Soft radial feather so orbs blend seamlessly without hard edges
+          const [sx, sy, sw, sh] = crops[idx];
+          cC.clearRect(0, 0, 3, 3);
+          cC.drawImage(tmpA, sx, sy, sw, sh, 0, 0, 3, 3);
+
+          const ctx = smoothCtx(canvas);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.clearRect(0, 0, 64, 64);
+          ctx.drawImage(tmpC, 0, 0, 3, 3, 0, 0, 64, 64);
+
+          // Soft radial feather ending strictly inside the 64x64 bounds so edges never show artifacts
           ctx.globalCompositeOperation = 'destination-in';
-          const g = ctx.createRadialGradient(24, 24, 4, 24, 24, 24);
+          const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 29);
           g.addColorStop(0, 'rgba(255,255,255,1)');
-          g.addColorStop(0.65, 'rgba(255,255,255,.55)');
+          g.addColorStop(0.55, 'rgba(255,255,255,.45)');
           g.addColorStop(1, 'rgba(255,255,255,0)');
           ctx.fillStyle = g;
-          ctx.fillRect(0, 0, 48, 48);
+          ctx.fillRect(0, 0, 64, 64);
           ctx.globalCompositeOperation = 'source-over';
         });
 
