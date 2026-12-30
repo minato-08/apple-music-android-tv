@@ -16,9 +16,9 @@
 
   const PANEL_PREF = 'amtv.playerPanel';                      // 'none' | 'lyrics' | 'queue'
   const LYRICS_PREF = 'amtv.lyrics';
-  const RICH_PREF = 'amtv.richPlayer';                        // '1' (default) | '0'
+  const RICH_PREF = 'amtv.richPlayer';                        // '1' balanced (default) | '2' full (+lyric blur) | '0' static
 
-  const isRich = () => { try { return localStorage.getItem(RICH_PREF) !== '0'; } catch (e) { return true; } };
+  const fxLevel = () => { try { const v = localStorage.getItem(RICH_PREF); return v === '0' ? 0 : v === '2' ? 2 : 1; } catch (e) { return 1; } };
 
   T.css(`
 .np { background: #0a090c; overflow: hidden; }
@@ -148,31 +148,32 @@
 .np .pane.on { opacity: 1; transform: translate3d(0, 0, 0) scale(1); visibility: visible; pointer-events: auto;
   transition: opacity .38s var(--ease) .06s, transform .46s var(--ease) .04s, visibility 0s; }
 
-/* ---- Lyrics panel: Apple Music depth-of-field blur, fade mask, word glow, interlude dots ---- */
+/* ---- Lyrics panel: fast GPU opacity/scale depth by default; optional blur only on nearby lines ---- */
 .np .lyr-wrap { overflow: hidden;
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 84%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 84%, transparent 100%); }
 .np .lyr { position: absolute; left: 0; right: 0; top: 0; padding: 170px 8px 280px;
-  transition: transform .55s var(--ease); will-change: transform; }
+  transition: transform .52s var(--ease); will-change: transform; }
 .np .ln { font-size: 28px; font-weight: 700; line-height: 1.3; letter-spacing: -.018em; margin: 0 0 26px;
-  color: rgba(255,255,255,.42); opacity: .28; transform: scale(.96); transform-origin: 0 50%;
-  transition: opacity .42s ease, transform .5s var(--ease), color .35s ease, filter .45s ease; }
-.np.rich .ln { filter: blur(3.2px); }
-.np.rich .ln.d1 { filter: blur(1.2px); opacity: .48; }
-.np.rich .ln.d2 { filter: blur(2.3px); opacity: .34; }
-.np .ln.past { opacity: .2; }
-.np.rich .ln.past { filter: blur(3.4px); }
-.np.rich .ln.past.d1 { opacity: .3; filter: blur(1.6px); }
-.np .ln.act { opacity: 1; transform: scale(1); filter: none !important; color: rgba(255,255,255,.46); }
-.np .ln.act.line-only { color: #fff; text-shadow: 0 1px 22px rgba(255,255,255,.36); }
+  color: rgba(255,255,255,.42); opacity: .24; transform: scale(.94); transform-origin: 0 50%;
+  transition: opacity .36s var(--ease), transform .44s var(--ease), color .3s var(--ease); }
+.np .ln.d1 { opacity: .48; transform: scale(.97); }
+.np .ln.d2 { opacity: .33; transform: scale(.955); }
+.np .ln.past { opacity: .18; }
+.np .ln.past.d1 { opacity: .28; }
+/* Optional lyric blur (Full mode only): applied strictly to adjacent visible lines, never off-screen lines */
+.np.blur-lyr .ln.d1 { filter: blur(1px); }
+.np.blur-lyr .ln.d2 { filter: blur(2px); }
+.np.blur-lyr .ln.past.d1 { filter: blur(1.4px); }
+.np .ln.act { opacity: 1; transform: scale(1); filter: none !important; color: rgba(255,255,255,.48); }
+.np .ln.act.line-only { color: #fff; text-shadow: 0 1px 16px rgba(255,255,255,.32); }
 .np .ln.duet { text-align: right; transform-origin: 100% 50%; }
-.np .ln.plain { opacity: .76; transform: none; filter: none !important; color: rgba(255,255,255,.9); }
-.np .ln .w { display: inline; white-space: pre-wrap; overflow-wrap: anywhere; transition: text-shadow .25s ease; }
-.np .ln.act .w.sung { color: #fff; text-shadow: 0 1px 22px rgba(255,255,255,.42), 0 2px 10px rgba(0,0,0,.18); }
+.np .ln.plain { opacity: .78; transform: none; filter: none !important; color: rgba(255,255,255,.9); }
+.np .ln .w { display: inline; white-space: pre-wrap; overflow-wrap: anywhere; }
+.np .ln.act .w.sung { color: #fff; text-shadow: 0 1px 16px rgba(255,255,255,.34); }
 .np .ln.act .w.cur { color: transparent; -webkit-background-clip: text; background-clip: text;
-  background-image: linear-gradient(90deg, #fff 44%, rgba(255,255,255,.46) 56%);
-  background-size: 230% 100%; background-position: 100% 0;
-  filter: drop-shadow(0 0 12px rgba(255,255,255,.32)); }
+  background-image: linear-gradient(90deg, #fff 44%, rgba(255,255,255,.48) 56%);
+  background-size: 230% 100%; background-position: 100% 0; }
 .np .ln .bgv { display: block; font-size: 18px; font-weight: 600; color: rgba(255,255,255,.48); margin-top: 4px; letter-spacing: -.01em; }
 .np .ln.act .bgv { color: rgba(255,255,255,.84); }
 
@@ -391,13 +392,16 @@
 
     void main() {
       vec2 p = (v_uv - 0.5) * vec2(1.777, 1.0);
-      vec3 colA = sampleLayer(u_texA, p, u_time);
-      vec3 col = u_blend < 0.999 ? mix(colA, sampleLayer(u_texB, p, u_time), u_blend) : sampleLayer(u_texB, p, u_time);
+      vec3 col = sampleLayer(u_texB, p, u_time);
+      if (u_blend < 0.999) {
+        col = mix(sampleLayer(u_texA, p, u_time), col, u_blend);
+      }
       gl_FragColor = vec4(col, 1.0);
     }`;
 
   function createFluidBackdrop(container) {
-    const canvas = h('canvas', { class: 'glbg', width: 128, height: 72 });
+    // 64×36 = 2,304 px (1/900 of 1080p, 9 KB buffer): identical silk-smooth look via GPU bilinear upscale
+    const canvas = h('canvas', { class: 'glbg', width: 64, height: 36 });
     const fbCanvas = h('canvas', { class: 'glbg', width: 48, height: 27 });
     let gl = null, prog = null, locs = null, texA = null, texB = null;
     let fbCtx = null, fbImg = null;
@@ -561,7 +565,7 @@
     }
 
     let blend = 1, blendStart = 0, blending = false;
-    let simTime = 2.4, lastFrameWall = performance.now(), timer = 0;
+    let simTime = 2.4, lastFrameWall = performance.now(), timer = 0, yieldUntil = 0;
     let running = false, rich = true, paused = false, visible = true;
 
     function uploadTex(tex, pixels) {
@@ -600,10 +604,17 @@
       clearTimeout(timer);
       if (!visible) { running = false; return; }
       const now = performance.now();
+      // Yield GPU briefly during remote-control transitions so UI animations stay crisp at 60 fps
+      if (!blending && now < yieldUntil) {
+        running = true;
+        timer = setTimeout(loop, Math.max(40, yieldUntil - now));
+        return;
+      }
       drawFrame(now);
       if (rich || blending) {
         running = true;
-        timer = setTimeout(loop, gl ? 42 : 66);               // 24 fps WebGL / 15 fps CPU fallback
+        // 24 fps during smooth track cross-fades; calm 12 fps while drifting slowly (zero stutter, minimal GPU)
+        timer = setTimeout(loop, blending ? 42 : 84);
       } else {
         running = false;
       }
@@ -615,6 +626,7 @@
     }
 
     return {
+      yieldGpu(msVal) { yieldUntil = Math.max(yieldUntil, performance.now() + (msVal || 420)); },
       setGrid(grid, _cssBg, instant) {
         if (instant) {
           gridA = gridB = grid;
@@ -658,9 +670,10 @@
     const fluid = createFluidBackdrop(mesh);
 
     const applyRich = () => {
-      const r = isRich();
-      s.el.classList.toggle('rich', r);
-      fluid.setState({ rich: r });
+      const lv = fxLevel();
+      s.el.classList.toggle('rich', lv > 0);
+      s.el.classList.toggle('blur-lyr', lv >= 2);
+      fluid.setState({ rich: lv > 0 });
     };
     applyRich();
     T.onPlayerPrefs = applyRich;
@@ -732,6 +745,7 @@
     } catch (e) {}
 
     function setPanel(mode) {
+      fluid.yieldGpu(560);
       panelMode = panelMode === mode ? 'none' : mode;
       try {
         localStorage.setItem(PANEL_PREF, panelMode);
@@ -896,6 +910,7 @@
     }
 
     s.onkey = (k) => {
+      fluid.yieldGpu(360);
       if (k === 'back') {
         if (panelMode === 'queue' && right.contains(T.cur())) { T.focus(bQueue); wake(); return true; }
         return false;

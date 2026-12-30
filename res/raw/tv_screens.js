@@ -381,19 +381,20 @@
   S.settings = function (s) {
     const mk = T.mk();
     const item = (label, sub, run) => h('div', { class: 'item f row', onok: run }, h('div', 'tx', h('div', 'a', label), sub ? h('div', 'b', sub) : null));
-    const isRich = () => { try { return localStorage.getItem('amtv.richPlayer') !== '0'; } catch (e) { return true; } };
-    const richLabel = () => isRich() ? T.t('Насыщенный (живой фон и размытие)') : T.t('Лёгкий (статичный фон)');
-    const fxRow = item(T.t('Эффекты плеера'), richLabel(), () => T.menu(T.t('Эффекты плеера'), [
-      { label: T.t('Насыщенный (живой фон и размытие)'), on: isRich(), run: () => {
-        try { localStorage.setItem('amtv.richPlayer', '1'); } catch (e) {}
-        fxRow.querySelector('.b').textContent = richLabel();
-        T.onPlayerPrefs && T.onPlayerPrefs();
-      } },
-      { label: T.t('Лёгкий (статичный фон)'), on: !isRich(), run: () => {
-        try { localStorage.setItem('amtv.richPlayer', '0'); } catch (e) {}
-        fxRow.querySelector('.b').textContent = richLabel();
-        T.onPlayerPrefs && T.onPlayerPrefs();
-      } },
+    const fxMode = () => { try { const v = localStorage.getItem('amtv.richPlayer'); return v === '0' ? '0' : v === '2' ? '2' : '1'; } catch (e) { return '1'; } };
+    const fxLabel = () => {
+      const m = fxMode();
+      return m === '0' ? T.t('Лёгкий (статичный фон)') : m === '2' ? T.t('Максимум (живой фон и размытие текста)') : T.t('Сбалансированный (живой фон)');
+    };
+    const setFx = (val) => {
+      try { localStorage.setItem('amtv.richPlayer', val); } catch (e) {}
+      fxRow.querySelector('.b').textContent = fxLabel();
+      T.onPlayerPrefs && T.onPlayerPrefs();
+    };
+    const fxRow = item(T.t('Эффекты плеера'), fxLabel(), () => T.menu(T.t('Эффекты плеера'), [
+      { label: T.t('Сбалансированный (живой фон)'), on: fxMode() === '1', run: () => setFx('1') },
+      { label: T.t('Максимум (живой фон и размытие текста)'), on: fxMode() === '2', run: () => setFx('2') },
+      { label: T.t('Лёгкий (статичный фон)'), on: fxMode() === '0', run: () => setFx('0') },
     ]));
     s.page.append(h('h1', null, T.t('Настройки')), h('div', 'list set',
       fxRow,
