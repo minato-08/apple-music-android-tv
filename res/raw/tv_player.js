@@ -309,9 +309,11 @@
 
   // ---------------------------------------------------------------- lightweight WebGL fluid marble backdrop
 
-  // 96×54 buffer (~5,184 px) stretched by GPU hardware bilinear filtering: silk-smooth on 4K TVs
-  // while keeping Mali-G31 GPU load under 1%. Uses double domain-warping with a deep shadow trough
-  // and 3–4 extracted artwork hues that drift and subtly breathe in tone.
+  // 128×72 buffer (~9,216 px = 1/225 of 1080p) upscaled by GPU hardware bilinear filtering:
+  // silk-smooth on 4K TVs while staying ultra-light on Mali-G31 (<1–2% GPU at 24 fps).
+  // Samples an 8×8 tone-tuned palette texture (64 clean color points, zero JPEG/text noise)
+  // across 3 counter-rotating, domain-warped fluid layers — matching Apple Music's organic
+  // marbling swirls, deep shadow troughs, and evolving multi-hue depth without circular blobs.
   const VERT_SRC = `
     attribute vec2 a_pos;
     varying vec2 v_uv;
@@ -324,80 +326,102 @@
     precision mediump float;
     varying vec2 v_uv;
     uniform float u_time;
-    uniform vec3 u_dark;
-    uniform vec3 u_deep;
-    uniform vec3 u_c1;
-    uniform vec3 u_c2;
-    uniform vec3 u_c3;
+    uniform float u_blend;
+    uniform sampler2D u_texA;
+    uniform sampler2D u_texB;
 
     mat2 rot(float a) {
       float s = sin(a), c = cos(a);
       return mat2(c, -s, s, c);
     }
 
-    float wave(vec2 p, float t) {
-      return sin(p.x * 1.9 + t * 0.55 + cos(p.y * 1.7 - t * 0.42))
-           + cos(p.y * 2.1 - t * 0.48 + sin(p.x * 1.6 + t * 0.36));
+    // Multi-frequency liquid marble flow with true swirling shear (no circular shapes)
+    vec2 swirl(vec2 p, vec2 center, float strength, float radius) {
+      vec2 d = p - center;
+      float r2 = dot(d, d);
+      float a = strength * exp(-r2 / radius);
+      return center + rot(a) * d;
+    }
+
+    vec2 flow(vec2 p, float t) {
+      vec2 a = vec2(
+        sin(p.y * 1.45 + t * 0.44 + cos(p.x * 1.15 - t * 0.32)),
+        cos(p.x * 1.38 - t * 0.39 + sin(p.y * 1.22 + t * 0.28))
+      );
+      vec2 b = vec2(
+        cos((p.x + p.y) * 1.18 - t * 0.35 + a.y * 1.15),
+        sin((p.x - p.y) * 1.24 + t * 0.31 + a.x * 1.15)
+      );
+      return a * 0.24 + b * 0.14;
+    }
+
+    vec3 sampleLayer(sampler2D tex, vec2 p, float t) {
+      // Broad, velvety liquid marbling: two wide fluid vortices + soft two-stage domain warp
+      vec2 sp = swirl(p, vec2(0.42 * sin(t * 0.19), 0.28 * cos(t * 0.15)), 1.15, 1.25);
+      sp = swirl(sp, vec2(-0.46 * cos(t * 0.16), -0.26 * sin(t * 0.21)), -1.05, 1.15);
+
+      vec2 f1 = flow(sp * 0.92, t);
+      vec2 f2 = flow(sp * 1.15 + f1 * 1.35 + vec2(0.75, -0.55), t * 0.82 + 2.0);
+
+      // Layer 1: sweeping broad primary liquid marble wave
+      vec2 uv1 = rot(t * 0.12) * (sp * 0.46 + f1 * 0.44 + f2 * 0.28) + vec2(0.5 + 0.12 * sin(t * 0.18), 0.5 + 0.10 * cos(t * 0.15));
+      vec3 c1 = texture2D(tex, uv1).rgb;
+
+      // Layer 2: counter-sheared wide fold carrying contrasting artwork hues & deep pockets
+      vec2 uv2 = rot(-t * 0.16 + 1.15) * (sp * vec2(0.52, 0.38) + f2 * 0.48 - f1 * 0.22) + vec2(0.5 + 0.14 * cos(t * 0.20), 0.5 - 0.12 * sin(t * 0.14));
+      vec3 c2 = texture2D(tex, uv2).rgb;
+
+      // Silky organic fold blend (wide soft ribbons, zero harsh striping)
+      float ribbon = smoothstep(-0.68, 0.68, sin(sp.x * 1.15 - sp.y * 0.95 + f1.x * 2.1 + f2.y * 1.3 - t * 0.26));
+      vec3 col = mix(c1, c2, ribbon);
+
+      // Broad curving shadow valley (Apple Music's deep rich trough without crushing to flat black)
+      float troughField = sin(sp.x * 1.05 - sp.y * 1.15 + f1.y * 2.1 - f2.x * 1.7 + t * 0.22);
+      float darkRiver = smoothstep(0.05, 0.92, troughField);
+      float darkFold = smoothstep(0.22, 0.98, cos(sp.x * 0.92 + sp.y * 1.35 + f2.y * 1.9 + t * 0.18));
+      float shade = (1.0 - darkRiver * 0.62) * (1.0 - darkFold * 0.30);
+      col *= shade;
+
+      // Velvety high-depth tone curve: rich darks, warm luminous bands, legible behind white lyrics
+      float luma = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(luma), col, 1.28);
+      col = pow(max(col, vec3(0.0)), vec3(1.12)) * 1.12;
+      return clamp(col, 0.0, 0.78);
     }
 
     void main() {
-      vec2 uv = v_uv;
-      vec2 p = (uv - 0.5) * vec2(1.77, 1.0);
-      float t = u_time;
-
-      // Slow global orbital rotation + two-stage organic domain warp (Apple Music marbling motion)
-      vec2 pr = rot(t * 0.14) * p;
-      vec2 q = vec2(
-        wave(pr + vec2(0.5, -0.35), t * 0.72),
-        wave(pr + vec2(-0.65, 0.55), t * 0.64 + 1.5)
-      ) * 0.28;
-
-      vec2 r = vec2(
-        wave(pr + q * 1.5 + vec2(1.1, 0.65), t * 0.55 + 2.2),
-        wave(pr + q * 1.4 + vec2(-0.85, -0.9), t * 0.60 + 0.8)
-      ) * 0.30;
-
-      vec2 w = pr + q * 0.68 + r * 0.58;
-
-      // Subtle breathing & tonal shift
-      float breath = 0.5 + 0.5 * sin(t * 0.45);
-
-      // Rich deep crimson/base foundation
-      vec3 col = u_deep;
-
-      // Broad warm/primary light sweeping organically around the perimeter & behind cover
-      float m1 = smoothstep(-0.78, 0.82, -w.x * 0.74 - w.y * 0.42 + 0.28 * sin(t * 0.38 + w.y * 1.3));
-      col = mix(col, u_c1, m1 * (0.78 + 0.14 * breath));
-
-      // Luminous secondary accent weaving as a broad soft band across the opposite arc
-      vec2 orbPos = rot(-t * 0.19) * vec2(0.72, 0.32);
-      vec2 d2 = (p - orbPos + q * 0.55) * vec2(0.85, 1.05);
-      float m2 = smoothstep(1.38, 0.16, length(d2));
-      col = mix(col, u_c2, m2 * (0.58 + 0.14 * (1.0 - breath)));
-
-      // Third rich midtone bloom weaving across the center/lower arc
-      vec2 orbPos3 = rot(t * 0.16 + 2.1) * vec2(0.60, -0.34);
-      vec2 d3 = (p - orbPos3 + r * 0.50) * vec2(0.88, 1.05);
-      float m3 = smoothstep(1.38, 0.20, length(d3));
-      col = mix(col, u_c3, m3 * 0.58);
-
-      // Dramatic Apple Music dark shadow trough sweeping dynamically through the swirl
-      float trough = sin(w.x * 1.75 - w.y * 1.55 + 0.75 * q.x - 0.65 * r.y + t * 0.24);
-      float shadowBand = smoothstep(0.06, 0.92, trough);
-      col = mix(col, u_dark, shadowBand * 0.82);
-
-      // Secondary deep shadow pocket for rich contrast against white lyrics
-      float pocket = smoothstep(0.32, 1.05, sin(w.x * 1.35 + w.y * 1.95 + r.x * 0.95 - t * 0.22));
-      col = mix(col, u_dark * 1.1, pocket * 0.44);
-
-      col = pow(max(col, vec3(0.0)), vec3(0.95));
+      vec2 p = (v_uv - 0.5) * vec2(1.777, 1.0);
+      vec3 colA = sampleLayer(u_texA, p, u_time);
+      vec3 col = u_blend < 0.999 ? mix(colA, sampleLayer(u_texB, p, u_time), u_blend) : sampleLayer(u_texB, p, u_time);
       gl_FragColor = vec4(col, 1.0);
     }`;
 
   function createFluidBackdrop(container) {
-    const canvas = h('canvas', { class: 'glbg', width: 96, height: 54 });
-    const cssFallback = h('div', 'cssbg');
-    let gl = null, prog = null, locs = null;
+    const canvas = h('canvas', { class: 'glbg', width: 128, height: 72 });
+    const fbCanvas = h('canvas', { class: 'glbg', width: 48, height: 27 });
+    let gl = null, prog = null, locs = null, texA = null, texB = null;
+    let fbCtx = null, fbImg = null;
+
+    function makeTex(glCtx, pixels) {
+      const t = glCtx.createTexture();
+      glCtx.bindTexture(glCtx.TEXTURE_2D, t);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_MIN_FILTER, glCtx.LINEAR);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_MAG_FILTER, glCtx.LINEAR);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_WRAP_S, glCtx.MIRRORED_REPEAT);
+      glCtx.texParameteri(glCtx.TEXTURE_2D, glCtx.TEXTURE_WRAP_T, glCtx.MIRRORED_REPEAT);
+      glCtx.texImage2D(glCtx.TEXTURE_2D, 0, glCtx.RGBA, 8, 8, 0, glCtx.RGBA, glCtx.UNSIGNED_BYTE, pixels);
+      return t;
+    }
+
+    const defPixels = new Uint8Array(8 * 8 * 4);
+    for (let i = 0; i < 64; i++) {
+      const x = (i % 8) / 7, y = Math.floor(i / 8) / 7;
+      defPixels[i * 4] = Math.round(28 + x * 95);
+      defPixels[i * 4 + 1] = Math.round(16 + (1 - y) * 45);
+      defPixels[i * 4 + 2] = Math.round(40 + y * 95);
+      defPixels[i * 4 + 3] = 255;
+    }
+
     try {
       gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
       if (gl) {
@@ -420,67 +444,155 @@
         const aPos = gl.getAttribLocation(prog, 'a_pos');
         gl.enableVertexAttribArray(aPos);
         gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+        texA = makeTex(gl, defPixels);
+        texB = makeTex(gl, defPixels);
         locs = {
           time: gl.getUniformLocation(prog, 'u_time'),
-          dark: gl.getUniformLocation(prog, 'u_dark'),
-          deep: gl.getUniformLocation(prog, 'u_deep'),
-          c1: gl.getUniformLocation(prog, 'u_c1'),
-          c2: gl.getUniformLocation(prog, 'u_c2'),
-          c3: gl.getUniformLocation(prog, 'u_c3'),
+          blend: gl.getUniformLocation(prog, 'u_blend'),
+          texA: gl.getUniformLocation(prog, 'u_texA'),
+          texB: gl.getUniformLocation(prog, 'u_texB'),
         };
+        gl.uniform1i(locs.texA, 0);
+        gl.uniform1i(locs.texB, 1);
       }
     } catch (e) {
       gl = null;
     }
 
-    if (gl) container.append(canvas);
-    else container.append(cssFallback);
+    if (gl) {
+      container.append(canvas);
+    } else {
+      fbCtx = fbCanvas.getContext('2d');
+      fbImg = fbCtx.createImageData(48, 27);
+      container.append(fbCanvas);
+    }
 
-    const defPal = {
-      dark: [0.06, 0.04, 0.08],
-      deep: [0.24, 0.10, 0.18],
-      c1: [0.58, 0.24, 0.16],
-      c2: [0.52, 0.22, 0.38],
-      c3: [0.36, 0.20, 0.48],
-    };
-    const clonePal = (p) => ({ dark: [...p.dark], deep: [...p.deep], c1: [...p.c1], c2: [...p.c2], c3: [...p.c3] });
-    let curPal = clonePal(defPal), fromPal = clonePal(defPal), toPal = clonePal(defPal);
-    let lerpStart = 0, lerping = false;
-    let simTime = 1.6, lastFrameWall = performance.now(), timer = 0;
+    // Identical liquid-marble math on CPU (48×27 = 1,296 px, <0.5 ms/frame) when WebGL is unavailable
+    let gridA = defPixels, gridB = defPixels;
+    const mirror = (u) => { const m = ((u % 2) + 2) % 2; return m > 1 ? 2 - m : m; };
+    const sstep = (e0, e1, x) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
+    function sampleTex8(g, u, v, out) {
+      const fx = mirror(u) * 7, fy = mirror(v) * 7;
+      const x0 = Math.min(6, fx | 0), y0 = Math.min(6, fy | 0);
+      const tx = fx - x0, ty = fy - y0;
+      const i00 = (y0 * 8 + x0) * 4, i10 = i00 + 4, i01 = i00 + 32, i11 = i01 + 4;
+      const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+      out[0] = (g[i00] * w00 + g[i10] * w10 + g[i01] * w01 + g[i11] * w11) / 255;
+      out[1] = (g[i00 + 1] * w00 + g[i10 + 1] * w10 + g[i01 + 1] * w01 + g[i11 + 1] * w11) / 255;
+      out[2] = (g[i00 + 2] * w00 + g[i10 + 2] * w10 + g[i01 + 2] * w01 + g[i11 + 2] * w11) / 255;
+    }
+    function renderSoftwareMarble(t, b) {
+      const d = fbImg.data, W = 48, H = 27;
+      const c1 = [0, 0, 0], c2 = [0, 0, 0], tmpA = [0, 0, 0], tmpB = [0, 0, 0];
+      const sw1x = 0.42 * Math.sin(t * 0.19), sw1y = 0.28 * Math.cos(t * 0.15);
+      const sw2x = -0.46 * Math.cos(t * 0.16), sw2y = -0.26 * Math.sin(t * 0.21);
+      const r1c = Math.cos(t * 0.12), r1s = Math.sin(t * 0.12);
+      const r2c = Math.cos(-t * 0.16 + 1.15), r2s = Math.sin(-t * 0.16 + 1.15);
+      const o1x = 0.5 + 0.12 * Math.sin(t * 0.18), o1y = 0.5 + 0.10 * Math.cos(t * 0.15);
+      const o2x = 0.5 + 0.14 * Math.cos(t * 0.20), o2y = 0.5 - 0.12 * Math.sin(t * 0.14);
+
+      for (let py = 0; py < H; py++) {
+        const y0 = (py / (H - 1) - 0.5);
+        for (let px = 0; px < W; px++) {
+          let sx = (px / (W - 1) - 0.5) * 1.777, sy = y0;
+          let dx = sx - sw1x, dy = sy - sw1y;
+          let ang = 1.15 * Math.exp(-(dx * dx + dy * dy) / 1.25);
+          let cs = Math.cos(ang), sn = Math.sin(ang);
+          sx = sw1x + cs * dx - sn * dy; sy = sw1y + sn * dx + cs * dy;
+
+          dx = sx - sw2x; dy = sy - sw2y;
+          ang = -1.05 * Math.exp(-(dx * dx + dy * dy) / 1.15);
+          cs = Math.cos(ang); sn = Math.sin(ang);
+          sx = sw2x + cs * dx - sn * dy; sy = sw2y + sn * dx + cs * dy;
+
+          const p1x = sx * 0.92, p1y = sy * 0.92;
+          const a1x = Math.sin(p1y * 1.45 + t * 0.44 + Math.cos(p1x * 1.15 - t * 0.32));
+          const a1y = Math.cos(p1x * 1.38 - t * 0.39 + Math.sin(p1y * 1.22 + t * 0.28));
+          const f1x = a1x * 0.24 + Math.cos((p1x + p1y) * 1.18 - t * 0.35 + a1y * 1.15) * 0.14;
+          const f1y = a1y * 0.24 + Math.sin((p1x - p1y) * 1.24 + t * 0.31 + a1x * 1.15) * 0.14;
+
+          const p2x = sx * 1.15 + f1x * 1.35 + 0.75, p2y = sy * 1.15 + f1y * 1.35 - 0.55;
+          const t2 = t * 0.82 + 2.0;
+          const a2x = Math.sin(p2y * 1.45 + t2 * 0.44 + Math.cos(p2x * 1.15 - t2 * 0.32));
+          const a2y = Math.cos(p2x * 1.38 - t2 * 0.39 + Math.sin(p2y * 1.22 + t2 * 0.28));
+          const f2x = a2x * 0.24 + Math.cos((p2x + p2y) * 1.18 - t2 * 0.35 + a2y * 1.15) * 0.14;
+          const f2y = a2y * 0.24 + Math.sin((p2x - p2y) * 1.24 + t2 * 0.31 + a2x * 1.15) * 0.14;
+
+          const q1x = sx * 0.46 + f1x * 0.44 + f2x * 0.28, q1y = sy * 0.46 + f1y * 0.44 + f2y * 0.28;
+          const u1 = r1c * q1x - r1s * q1y + o1x, v1 = r1s * q1x + r1c * q1y + o1y;
+          const q2x = sx * 0.52 + f2x * 0.48 - f1x * 0.22, q2y = sy * 0.38 + f2y * 0.48 - f1y * 0.22;
+          const u2 = r2c * q2x - r2s * q2y + o2x, v2 = r2s * q2x + r2c * q2y + o2y;
+
+          const rib = sstep(-0.68, 0.68, Math.sin(sx * 1.15 - sy * 0.95 + f1x * 2.1 + f2y * 1.3 - t * 0.26));
+          const darkRiver = sstep(0.05, 0.92, Math.sin(sx * 1.05 - sy * 1.15 + f1y * 2.1 - f2x * 1.7 + t * 0.22));
+          const darkFold = sstep(0.22, 0.98, Math.cos(sx * 0.92 + sy * 1.35 + f2y * 1.9 + t * 0.18));
+          const shade = (1 - darkRiver * 0.62) * (1 - darkFold * 0.30);
+
+          const evalGrid = (g, out) => {
+            sampleTex8(g, u1, v1, c1);
+            sampleTex8(g, u2, v2, c2);
+            let r = (c1[0] + (c2[0] - c1[0]) * rib) * shade;
+            let gr = (c1[1] + (c2[1] - c1[1]) * rib) * shade;
+            let bl = (c1[2] + (c2[2] - c1[2]) * rib) * shade;
+            const lum = r * 0.299 + gr * 0.587 + bl * 0.114;
+            r = Math.max(0, lum + (r - lum) * 1.28);
+            gr = Math.max(0, lum + (gr - lum) * 1.28);
+            bl = Math.max(0, lum + (bl - lum) * 1.28);
+            out[0] = Math.min(0.78, Math.pow(r, 1.12) * 1.12);
+            out[1] = Math.min(0.78, Math.pow(gr, 1.12) * 1.12);
+            out[2] = Math.min(0.78, Math.pow(bl, 1.12) * 1.12);
+          };
+
+          evalGrid(gridB, tmpB);
+          if (b < 0.999) {
+            evalGrid(gridA, tmpA);
+            tmpB[0] = tmpA[0] + (tmpB[0] - tmpA[0]) * b;
+            tmpB[1] = tmpA[1] + (tmpB[1] - tmpA[1]) * b;
+            tmpB[2] = tmpA[2] + (tmpB[2] - tmpA[2]) * b;
+          }
+          const idx = (py * W + px) * 4;
+          d[idx] = Math.round(tmpB[0] * 255);
+          d[idx + 1] = Math.round(tmpB[1] * 255);
+          d[idx + 2] = Math.round(tmpB[2] * 255);
+          d[idx + 3] = 255;
+        }
+      }
+      fbCtx.putImageData(fbImg, 0, 0);
+    }
+
+    let blend = 1, blendStart = 0, blending = false;
+    let simTime = 2.4, lastFrameWall = performance.now(), timer = 0;
     let running = false, rich = true, paused = false, visible = true;
 
-    const toCssRgb = (v) => 'rgb(' + Math.round(v[0] * 255) + ',' + Math.round(v[1] * 255) + ',' + Math.round(v[2] * 255) + ')';
+    function uploadTex(tex, pixels) {
+      if (!gl || !tex) return;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 8, 8, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    }
 
     function drawFrame(now) {
       const dt = Math.min(0.1, (now - lastFrameWall) / 1000);
       lastFrameWall = now;
 
-      if (lerping) {
-        const k = Math.min(1, (now - lerpStart) / 1400);
-        const e = 1 - Math.pow(1 - k, 3);
-        for (const key of ['dark', 'deep', 'c1', 'c2', 'c3']) {
-          for (let i = 0; i < 3; i++) curPal[key][i] = fromPal[key][i] + (toPal[key][i] - fromPal[key][i]) * e;
-        }
-        if (k >= 1) lerping = false;
+      if (blending) {
+        const k = Math.min(1, (now - blendStart) / 1400);
+        blend = 1 - Math.pow(1 - k, 3);
+        if (k >= 1) { blending = false; blend = 1; }
       }
 
-      if (rich) simTime += dt * (paused ? 0.35 : 0.85);
+      if (rich) simTime += dt * (paused ? 0.45 : 0.95);
 
       if (gl) {
         gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texA);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, texB);
         gl.uniform1f(locs.time, simTime);
-        gl.uniform3fv(locs.dark, curPal.dark);
-        gl.uniform3fv(locs.deep, curPal.deep);
-        gl.uniform3fv(locs.c1, curPal.c1);
-        gl.uniform3fv(locs.c2, curPal.c2);
-        gl.uniform3fv(locs.c3, curPal.c3);
+        gl.uniform1f(locs.blend, blend);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       } else {
-        cssFallback.style.background =
-          'radial-gradient(ellipse 72% 68% at 18% 82%, ' + toCssRgb(curPal.c1) + ' 0%, transparent 72%), ' +
-          'radial-gradient(ellipse 68% 64% at 86% 24%, ' + toCssRgb(curPal.c2) + ' 0%, transparent 70%), ' +
-          'radial-gradient(ellipse 60% 56% at 50% 20%, ' + toCssRgb(curPal.dark) + ' 0%, transparent 65%), ' +
-          'linear-gradient(135deg, ' + toCssRgb(curPal.deep) + ' 0%, ' + toCssRgb(curPal.dark) + ' 100%)';
+        renderSoftwareMarble(simTime, blend);
       }
     }
 
@@ -489,9 +601,9 @@
       if (!visible) { running = false; return; }
       const now = performance.now();
       drawFrame(now);
-      if (rich || lerping) {
+      if (rich || blending) {
         running = true;
-        timer = setTimeout(loop, 42);                         // ~24 fps cap: buttery smooth, <1% GPU
+        timer = setTimeout(loop, gl ? 42 : 66);               // 24 fps WebGL / 15 fps CPU fallback
       } else {
         running = false;
       }
@@ -503,22 +615,25 @@
     }
 
     return {
-      setPalette(pal, instant) {
+      setGrid(grid, _cssBg, instant) {
         if (instant) {
-          curPal = clonePal(pal);
-          fromPal = clonePal(pal);
-          toPal = clonePal(pal);
-          lerping = false;
+          gridA = gridB = grid;
+          if (gl) { uploadTex(texA, grid); uploadTex(texB, grid); }
+          blend = 1;
+          blending = false;
           drawFrame(performance.now());
           kick();
           return;
         }
-        fromPal = clonePal(curPal);
-        toPal = clonePal(pal);
-        lerpStart = performance.now();
-        lerping = true;
+        gridA = gridB;
+        gridB = grid;
+        if (gl) { const tmp = texA; texA = texB; texB = tmp; uploadTex(texB, grid); }
+        blend = 0;
+        blendStart = performance.now();
+        blending = true;
         kick();
       },
+      setTime(t) { simTime = t; drawFrame(performance.now()); },
       setState(opts) {
         if (opts.rich != null) rich = opts.rich;
         if (opts.paused != null) paused = opts.paused;
@@ -886,7 +1001,7 @@
       paintProgress();
     }
 
-    // ---- Characteristic 5-role color extraction (dark trough + deep base + 3 vivid accents)
+    // ---- 8×8 clean tone-tuned color grid extraction for the liquid-marble WebGL shader
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     function rgbToHsl(r, g, b) {
       r /= 255; g /= 255; b /= 255;
@@ -900,7 +1015,7 @@
       }
       return [hVal, sVal, lVal];
     }
-    function hslToRgb01(hVal, sVal, lVal) {
+    function hslToRgb255(hVal, sVal, lVal) {
       hVal = ((hVal % 360) + 360) % 360;
       const c = (1 - Math.abs(2 * lVal - 1)) * sVal;
       const x = c * (1 - Math.abs((hVal / 60) % 2 - 1));
@@ -912,112 +1027,103 @@
       else if (hVal < 240) { g = x; b = c; }
       else if (hVal < 300) { r = x; b = c; }
       else { r = c; b = x; }
-      return [r + m, g + m, b + m];
+      return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
     }
-    function hexToHsl(hex) {
+    function hexToRgb255(hex) {
       if (!hex) return null;
       const m = String(hex).replace(/^#/, '');
       if (!/^[0-9a-fA-F]{6}$/.test(m)) return null;
-      return rgbToHsl(parseInt(m.slice(0, 2), 16), parseInt(m.slice(2, 4), 16), parseInt(m.slice(4, 6), 16));
+      return [parseInt(m.slice(0, 2), 16), parseInt(m.slice(2, 4), 16), parseInt(m.slice(4, 6), 16)];
     }
-    const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
-    const midHue = (a, b) => (a + (((b - a + 540) % 360) - 180) / 2 + 360) % 360;
 
-    function tuneVivid(hsl, lLo, lHi, sLo, sHi) {
-      let [hVal, sVal, lVal] = hsl;
+    // Tone-tune each 8×8 cell so bright whites stay legible while darks preserve deep liquid shadow veins
+    function tuneCell(r, g, b) {
+      let [hVal, sVal, lVal] = rgbToHsl(r, g, b);
       const mono = sVal < 0.08;
-      if (!mono && hVal >= 45 && hVal <= 80) {
-        hVal = hVal < 62 ? hVal - 10 : hVal + 14;
-        lLo = Math.max(lLo, 0.32);
-      }
-      const s = mono ? clamp(sVal, 0.04, 0.14) : clamp(sVal * 1.02 + 0.05, sLo, sHi);
-      const l = clamp(lVal * 0.48 + 0.15, lLo, lHi);
-      return hslToRgb01(hVal, s, l);
+      if (lVal > 0.54) lVal = 0.54 + (lVal - 0.54) * 0.28;
+      if (lVal < 0.28) lVal = Math.max(0.02, lVal * 0.62);
+      if (!mono && hVal >= 46 && hVal <= 82 && lVal < 0.42) hVal = hVal < 64 ? hVal - 9 : hVal + 12;
+      sVal = mono ? clamp(sVal, 0.02, 0.1) : clamp(sVal * 1.28 + 0.05, 0.18, 0.92);
+      return hslToRgb255(hVal, sVal, clamp(lVal, 0.02, 0.66));
     }
 
-    function buildShaderPalette(candidates, darkPresence) {
-      const picked = [];
-      for (const c of candidates) {
-        if (picked.length >= 3) break;
-        if (picked.every((p) => hueDist(p.h, c.h) >= 24)) picked.push(c);
-      }
-      if (!picked.length) picked.push({ h: 222, s: 0.14, l: 0.28 });
-      const p0 = picked[0];
-      const mono = p0.s < 0.08;
-      if (picked.length < 2) {
-        picked.push({ h: (p0.h + 28) % 360, s: mono ? p0.s : clamp(p0.s * 0.95, 0.32, 0.76), l: clamp(p0.l + 0.06, 0.26, 0.48) });
-      }
-      if (picked.length < 3) {
-        picked.push({ h: (p0.h - 26 + 360) % 360, s: mono ? p0.s : clamp(p0.s * 0.88, 0.28, 0.74), l: clamp(p0.l - 0.06, 0.20, 0.44) });
-      }
-
-      const darkL = clamp(0.085 - darkPresence * 0.05, 0.03, 0.085);
-      const deepH = midHue(picked[0].h, picked[2].h);
-      return {
-        dark: hslToRgb01(picked[0].h, mono ? 0.06 : clamp(p0.s * 0.6, 0.22, 0.54), darkL),
-        deep: hslToRgb01(deepH, mono ? 0.08 : clamp(p0.s * 0.8, 0.36, 0.70), 0.20),
-        c1: tuneVivid([picked[0].h, picked[0].s, picked[0].l], 0.30, 0.45, 0.52, 0.82),
-        c2: tuneVivid([picked[1].h, picked[1].s, picked[1].l], 0.28, 0.44, 0.42, 0.74),
-        c3: tuneVivid([picked[2].h, picked[2].s, picked[2].l], 0.26, 0.42, 0.42, 0.76),
-      };
-    }
-
-    function paletteFromApi(art) {
-      const list = [];
-      if (art) {
-        for (const [k, w] of [['bgColor', 1.2], ['textColor1', 1.0], ['textColor2', 0.95], ['textColor3', 0.85], ['textColor4', 0.8]]) {
-          const hsl = hexToHsl(art[k]);
-          if (hsl) list.push({ h: hsl[0], s: hsl[1], l: hsl[2], score: w * (0.3 + hsl[1] * 1.4) });
+    // Gentle 1-pass neighbor smoothing on the 8×8 grid so no stray pixel ever forms a sharp speck
+    function smoothGrid8(raw) {
+      const out = new Uint8Array(8 * 8 * 4);
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          let sr = 0, sg = 0, sb = 0, sw = 0;
+          const add = (nx, ny, w) => {
+            const cx = clamp(nx, 0, 7), cy = clamp(ny, 0, 7), idx = (cy * 8 + cx) * 4;
+            sr += raw[idx] * w; sg += raw[idx + 1] * w; sb += raw[idx + 2] * w; sw += w;
+          };
+          add(x, y, 4); add(x - 1, y, 1); add(x + 1, y, 1); add(x, y - 1, 1); add(x, y + 1, 1);
+          const o = (y * 8 + x) * 4;
+          out[o] = Math.round(sr / sw);
+          out[o + 1] = Math.round(sg / sw);
+          out[o + 2] = Math.round(sb / sw);
+          out[o + 3] = 255;
         }
       }
-      list.sort((a, b) => b.score - a.score);
-      return buildShaderPalette(list, 0.5);
+      return out;
     }
 
-    const sampleCanvas = h('canvas', { width: 32, height: 32 });
-    const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
-    function extractFromImage(img) {
-      sampleCtx.clearRect(0, 0, 32, 32);
-      sampleCtx.drawImage(img, 0, 0, 32, 32);
-      const data = sampleCtx.getImageData(0, 0, 32, 32).data;
-      const BINS = 18;
-      const bins = Array.from({ length: BINS }, () => ({ w: 0, sinH: 0, cosH: 0, s: 0, l: 0, n: 0 }));
-      let neutralN = 0, neutralL = 0, darkN = 0;
+    const tmp32 = h('canvas', { width: 32, height: 32 });
+    const tmp8 = h('canvas', { width: 8, height: 8 });
+    const ctx32 = tmp32.getContext('2d');
+    const ctx8 = tmp8.getContext('2d', { willReadFrequently: true });
+    ctx32.imageSmoothingEnabled = ctx8.imageSmoothingEnabled = true;
+    ctx32.imageSmoothingQuality = ctx8.imageSmoothingQuality = 'high';
 
-      for (let i = 0; i < data.length; i += 4) {
-        const [hVal, sVal, lVal] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
-        if (lVal < 0.22) darkN++;
-        if (sVal < 0.12) { neutralN++; neutralL += lVal; continue; }
-        const lFactor = lVal < 0.06 || lVal > 0.95 ? 0.1 : 1 - Math.abs(lVal - 0.52) * 0.85;
-        const weight = (0.2 + sVal * 1.9) * Math.max(0.1, lFactor);
-        const bi = Math.floor(((hVal % 360) + 360) % 360 / (360 / BINS)) % BINS;
-        const b = bins[bi];
-        const rad = hVal * Math.PI / 180;
-        b.w += weight;
-        b.sinH += Math.sin(rad) * weight;
-        b.cosH += Math.cos(rad) * weight;
-        b.s += sVal * weight;
-        b.l += lVal * weight;
-        b.n++;
+    function gridFromImage(img) {
+      ctx32.clearRect(0, 0, 32, 32);
+      ctx32.drawImage(img, 0, 0, 32, 32);
+      ctx8.clearRect(0, 0, 8, 8);
+      ctx8.drawImage(tmp32, 0, 0, 8, 8);
+      const data = ctx8.getImageData(0, 0, 8, 8).data;
+      const tuned = new Uint8Array(8 * 8 * 4);
+      for (let i = 0; i < 64; i++) {
+        const [r, g, b] = tuneCell(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
+        tuned[i * 4] = r; tuned[i * 4 + 1] = g; tuned[i * 4 + 2] = b; tuned[i * 4 + 3] = 255;
       }
-
-      const candidates = [];
-      for (const b of bins) {
-        if (b.n < 6 || b.w <= 0) continue;
-        const avgH = ((Math.atan2(b.sinH, b.cosH) * 180 / Math.PI) + 360) % 360;
-        const avgS = b.s / b.w;
-        const avgL = b.l / b.w;
-        const score = b.w * (0.45 + avgS * 1.25) / Math.pow(b.n, 0.22);
-        candidates.push({ h: avgH, s: avgS, l: avgL, score });
-      }
-      candidates.sort((a, b) => b.score - a.score);
-      if (!candidates.length && neutralN > 0) {
-        candidates.push({ h: 222, s: 0.07, l: clamp(neutralL / neutralN, 0.18, 0.45), score: 1 });
-      }
-      return buildShaderPalette(candidates, clamp(darkN / (32 * 32) * 2.2, 0.15, 1));
+      return tuned;
     }
 
-    const paletteCache = new Map();
+    function gridFromApi(art) {
+      const cols = [];
+      if (art) {
+        for (const k of ['bgColor', 'textColor1', 'textColor2', 'textColor3', 'textColor4']) {
+          const rgb = hexToRgb255(art[k]);
+          if (rgb) cols.push(tuneCell(rgb[0], rgb[1], rgb[2]));
+        }
+      }
+      if (!cols.length) cols.push([32, 24, 52], [115, 42, 74], [48, 72, 130], [18, 14, 28]);
+      while (cols.length < 4) cols.push(cols[cols.length - 1]);
+      const raw = new Uint8Array(8 * 8 * 4);
+      for (let y = 0; y < 8; y++) {
+        const ty = y / 7;
+        for (let x = 0; x < 8; x++) {
+          const tx = x / 7;
+          const o = (y * 8 + x) * 4;
+          for (let c = 0; c < 3; c++) {
+            const top = cols[0][c] * (1 - tx) + cols[1][c] * tx;
+            const bot = cols[2][c] * (1 - tx) + cols[3][c] * tx;
+            raw[o + c] = Math.round(top * (1 - ty) + bot * ty);
+          }
+          raw[o + 3] = 255;
+        }
+      }
+      return smoothGrid8(raw);
+    }
+
+    function cssFromGrid(grid) {
+      const at = (x, y) => { const i = (y * 8 + x) * 4; return 'rgb(' + grid[i] + ',' + grid[i + 1] + ',' + grid[i + 2] + ')'; };
+      return 'radial-gradient(ellipse 75% 70% at 18% 82%, ' + at(1, 6) + ' 0%, transparent 72%), ' +
+        'radial-gradient(ellipse 70% 66% at 84% 22%, ' + at(6, 1) + ' 0%, transparent 70%), ' +
+        'linear-gradient(135deg, ' + at(1, 1) + ' 0%, ' + at(4, 4) + ' 50%, ' + at(6, 6) + ' 100%)';
+    }
+
+    const gridCache = new Map();
     let bgFor = '', firstBg = true;
     function paintMesh(art) {
       const url = T.art(art, 96);
@@ -1026,28 +1132,37 @@
       bgFor = cacheKey;
       const instant = firstBg;
       firstBg = false;
-      if (paletteCache.has(cacheKey)) { fluid.setPalette(paletteCache.get(cacheKey), instant); return; }
+      if (gridCache.has(cacheKey)) {
+        const g = gridCache.get(cacheKey);
+        fluid.setGrid(g, cssFromGrid(g), instant);
+        return;
+      }
 
-      const apiPal = paletteFromApi(art);
-      if (!url) { paletteCache.set(cacheKey, apiPal); fluid.setPalette(apiPal, instant); return; }
+      const apiGrid = gridFromApi(art);
+      if (!url) {
+        gridCache.set(cacheKey, apiGrid);
+        fluid.setGrid(apiGrid, cssFromGrid(apiGrid), instant);
+        return;
+      }
 
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
         if (bgFor !== cacheKey) return;
-        let pal = apiPal;
-        try { pal = extractFromImage(img); } catch (e) {}
-        paletteCache.set(cacheKey, pal);
-        if (paletteCache.size > 40) paletteCache.delete(paletteCache.keys().next().value);
-        fluid.setPalette(pal, instant);
+        let g = apiGrid;
+        try { g = gridFromImage(img); } catch (e) {}
+        gridCache.set(cacheKey, g);
+        if (gridCache.size > 40) gridCache.delete(gridCache.keys().next().value);
+        fluid.setGrid(g, cssFromGrid(g), instant);
       };
       img.onerror = () => {
         if (bgFor !== cacheKey) return;
-        paletteCache.set(cacheKey, apiPal);
-        fluid.setPalette(apiPal, instant);
+        gridCache.set(cacheKey, apiGrid);
+        fluid.setGrid(apiGrid, cssFromGrid(apiGrid), instant);
       };
       img.src = url;
     }
+    s.setFluidTime = (t) => fluid.setTime(t);
 
     // ---- Lyrics rendering & depth-of-field word-synced ticker
     let lines = null, lineEls = [], active = -1, tickTimer = 0, lyricsId = '';
