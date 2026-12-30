@@ -10,11 +10,12 @@
 &nbsp;
 [![License: MIT](https://img.shields.io/badge/license-MIT-333?style=for-the-badge)](LICENSE)
 
-**English** · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Русский](README.ru.md) · [हिन्दी](README.hi.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+**English** · [日本語](README.ja.md)  
+<sub>Upstream-based translations: [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Русский](README.ru.md) · [हिन्दी](README.hi.md) · [简体中文](README.zh-CN.md)</sub>
 
-[What’s different in this fork](#whats-different-in-this-fork) · [Install in 5 minutes](#install) · [Remote controls](#using-it-with-the-remote) · [FAQ](#faq) · [How it works](#how-it-works)
+[What’s different in this fork](#whats-different-in-this-fork) · [Screenshots](#screenshots) · [Install in 5 minutes](#install) · [Remote controls](#using-it-with-the-remote) · [FAQ](#faq) · [How it works](#how-it-works)
 
-<img src="docs/screenshots/now_controls.jpg" width="820" alt="AMTV Now Playing screen on a TV">
+<img src="docs/screenshots/now_lyrics.jpg" width="820" alt="AMTV Now Playing screen with synced lyrics and liquid-marble backdrop">
 
 </div>
 
@@ -24,13 +25,14 @@
 
 Built on top of upstream [megarohas/apple-music-android-tv](https://github.com/megarohas/apple-music-android-tv) (`v1.0.9`), this fork redesigns the **Now Playing** experience to closely mirror Apple Music’s native full-screen player while staying smooth on low-power Android TV boxes:
 
-- **Liquid-marble fluid backdrop** — extracts an 8×8 tone-tuned color palette from the album artwork and renders a slow, swirling liquid-marble shader (`64×36` WebGL / `32×18` 2D Canvas fallback, VSync-aligned ~20 fps) with smooth cross-fades between tracks.
-- **Native full-screen layout & transitions** — large square cover that springs down softly when paused, left-aligned `Title` and `Artist — Album` with ★ / ••• actions, knobbed white scrubber with elapsed and remaining (`-M:SS`) times, single-row transport (`Shuffle · Prev · Play/Pause · Next · Repeat`), and bottom-right Lyrics / Up Next buttons. Slides smoothly via GPU transforms into a 2-column view when Lyrics or Up Next is opened.
-- **Dedicated Up Next (Queue) panel** — toggleable queue view with artwork thumbnails; press **→** to browse upcoming tracks and **OK** to jump straight to any song.
-- **Improved synced lyrics** — better Japanese/CJK syllable highlighting and line wrapping, subtle interlude dots (`• • •`), and unified motion across screens, menus and toasts.
-- **3-level visual effects setting** — **Settings → Now Playing visuals**: *Balanced (animated background)* (default, fast on low-end boxes), *Full (animated background & lyric blur)*, or *Lightweight (static background)*.
+- **Ultra-lightweight liquid-marble fluid backdrop** — extracts an 8×8 tone-tuned color grid from the album artwork and renders a slow, swirling 2-vortex liquid-marble shader (`64×36` WebGL / `32×18` 2D Canvas fallback, hardware-upscaled) with smooth cross-fades between tracks. Uses a ~20 fps timer loop (avoiding `page.js`’s `requestAnimationFrame` hook overhead) and 64-bit JS phase wrapping so playback stays smooth for hours even on Mali FP16 GPUs.
+- **Native full-screen layout & GPU transitions** — large square cover that springs down gently when paused, left-aligned `Title` and `Artist — Album` with ★ / ••• actions, knobbed white scrubber with elapsed and remaining (`-M:SS`) times, single-row transport (`Shuffle · Prev · Play/Pause · Next · Repeat`), and bottom-right Lyrics / Up Next toggles. Smoothly transitions via GPU `transform` between centered, 2-column, and idle views.
+- **Dedicated Up Next (Queue) panel** — toggleable queue panel with artwork thumbnails; press **→** to browse upcoming tracks and **OK** to jump straight to any song.
+- **Improved synced lyrics** — natural Japanese/CJK line wrapping and syllable highlighting, subtle interlude dots (`• • •`), and unified motion across screens, menus, and toasts.
+- **3-level visual effects setting** — **Settings → Now Playing visuals**: *Balanced (animated background)* (default, smooth on low-end boxes), *Full (animated background & lyric blur)*, or *Lightweight (static background)*.
+- **Consistent signing & CI releases** — built automatically via GitHub Actions with a persistent signing key so future fork releases install right over the existing app without signing in again.
 
-> **Note:** Because this fork is signed with its own release key, uninstall the upstream AMTV APK once before installing this fork. Subsequent updates from this fork can be installed right over the existing app without signing in again.
+> **Note:** Because this fork is signed with its own release key, uninstall the upstream AMTV APK once before installing this fork. Subsequent updates from this fork can be installed right over the existing app while keeping your Apple ID session.
 
 ## What is this?
 
@@ -40,7 +42,7 @@ There is **no official Apple Music app for Android TV / Google TV**. Apple's And
 
 - you sign in **once** with your Apple ID, on Apple's own sign-in page;
 - you browse **Home, Browse, Radio, Library and Search** with the arrows of your remote;
-- you press OK and the music plays, with a calm full-screen **Now Playing** view.
+- you press OK and the music plays, with a full-screen **Now Playing** view.
 
 It is free, open source and contains **no hacks**: under the hood it runs **Apple's official web player** ([music.apple.com](https://music.apple.com)) and only puts a TV-friendly interface on top of it. Playback, DRM and your account stay with Apple.
 
@@ -48,18 +50,25 @@ It is free, open source and contains **no hacks**: under the hood it runs **Appl
 
 ## Screenshots
 
+### Redesigned Now Playing & Settings (Fork)
+
+| | |
+|:---:|:---:|
+| <img src="docs/screenshots/now_controls.jpg" alt="Now Playing: centered full-screen player with liquid-marble backdrop"> | <img src="docs/screenshots/now_calm.jpg" alt="Now Playing: calm idle view with floating cover and title"> |
+| **Now Playing** — centered artwork, white knob scrubber, single-row transport | **Idle (Calm) view** — controls fade away after a few seconds |
+| <img src="docs/screenshots/now_queue.jpg" alt="Now Playing with Up Next queue panel"> | <img src="docs/screenshots/settings.jpg" alt="Settings with 3-level Now Playing visuals option"> |
+| **Up Next** — queue panel with artwork thumbnails; press **→** to pick a song | **Settings** — 3-level Now Playing visuals, language, website mode |
+
+### Browsing & Navigation
+
 | | |
 |:---:|:---:|
 | <img src="docs/screenshots/browse.jpg" alt="Browse: Apple Music editorial shelves on a TV"> | <img src="docs/screenshots/radio.jpg" alt="Radio: Apple Music 1, Hits and Country live stations"> |
 | **Browse** — Apple's editorial picks, new music, charts | **Radio** — Apple Music 1, Hits, Country and shows |
-| <img src="docs/screenshots/now_calm.jpg" alt="Now Playing: cover, title and artist only"> | <img src="docs/screenshots/now_lyrics.jpg" alt="Now Playing with word-synced lyrics"> |
-| **Now Playing** — calm view, controls appear on any key | **Lyrics** — word-by-word, off by default |
 | <img src="docs/screenshots/album.jpg" alt="Album page with track list and Play/Shuffle buttons"> | <img src="docs/screenshots/artist.jpg" alt="Artist page with bio and top songs"> |
 | **Album** — popular tracks marked, Play / Shuffle | **Artist** — bio, top songs, albums, similar artists |
 | <img src="docs/screenshots/search.jpg" alt="Search results for artists and songs"> | <img src="docs/screenshots/menu.jpg" alt="Hold OK menu: Play Next, Play Last, Add to Library"> |
 | **Search** — with the TV's on-screen keyboard | **Hold OK** — Play Next, Play Last, Add to Library, Station |
-| <img src="docs/screenshots/settings.jpg" alt="Settings: website mode, language, sign out"> | <img src="docs/screenshots/splash.jpg" alt="Start screen showing what is loading"> |
-| **Settings** — language, website mode, sign out | **Start screen** — says what it is doing |
 
 ## Features
 
@@ -69,12 +78,12 @@ It is free, open source and contains **no hacks**: under the hood it runs **Appl
 - 📚 **Library** — recently added, playlists, albums, artists, songs.
 - 🔍 **Search** — artists, songs, albums, playlists and stations, with search history.
 - 💿 **Album, playlist and artist pages** — Play, Shuffle, Add to Library; popular tracks are marked like in Apple Music.
-- 🎵 **Now Playing** — big cover, smooth track changes, background tinted by the artwork; controls hide by themselves, **←/→ skip tracks** while they are hidden, scrubbing with a smooth knob. Long titles scroll; the cover, title, artist and clock slowly float together, so nothing stays burned into the screen. The TV's screensaver stays away while music plays, and the bars on the Now Playing tab move while it does.
-- ⭐ **Favorites** — the star in the player (same as ⭐ in Apple Music).
-- 📝 **Lyrics** — word-by-word synced lyrics from Apple Music (switch them on with the lyrics button in the player).
-- 🗣️ **Voice & automation hooks** — start a station or skip tracks from outside the app (see [Automation](#voice-assistants--automation)); works with the open-source voice remote [megarohas_tv_voice](https://github.com/megarohas/megarohas_tv_voice).
-- 🌐 **Nine interface languages** — English, Deutsch, Español, Français, Português, Русский, हिन्दी, 日本語 and 简体中文. It follows the TV's language; Settings → Language lists them all, each under its own name.
-- 🐢 **Fast on weak TV boxes** — tuned on a Xiaomi TV Box S (4×Cortex-A55, Mali-G31, 2 GB RAM): idle CPU ≈ 0 %, no endless animations, nothing downloaded in the background.
+- 🎵 **Now Playing (Apple Music–style)** — big square artwork, smooth liquid-marble backdrop extracted from the cover, unified GPU transitions, and auto-hiding controls (**←/→** skip tracks while hidden). Long titles scroll; cover, metadata, and clock gently drift to prevent OLED burn-in.
+- 📝 **Synced Lyrics & Up Next** — word/syllable-synced lyrics (with improved Japanese/CJK wrapping) and a dedicated Up Next queue panel toggled from the bottom-right buttons.
+- ⭐ **Favorites & Track Menu** — star button for Favorites and ••• menu for Add to Library, Create Station, Go to Artist, and Go to Album.
+- ⚡ **Tuned for low-end TV boxes** — designed for Mali-G31 / Cortex-A55 class boxes: low-res hardware-upscaled fluid shader (~20 fps) by default, GPU yield on remote input, plus a **Lightweight (static background)** mode in Settings.
+- 🗣️ **Voice & automation hooks** — start a station or skip tracks via Android intents (see [Automation](#voice-assistants--automation)); works with [megarohas_tv_voice](https://github.com/megarohas/megarohas_tv_voice).
+- 🌐 **Nine interface languages** — English, Deutsch, Español, Français, Português, Русский, हिन्दी, 日本語 and 简体中文.
 - 🖱️ **Website mode** — the full Apple Music website with an on-screen pointer, for anything the TV interface doesn't do yet.
 
 ## Install
@@ -106,7 +115,7 @@ It is free, open source and contains **no hacks**: under the hood it runs **Appl
 
 ```bash
 adb connect <TV-IP>:5555
-adb install amtv.apk
+adb install -r amtv.apk
 ```
 
 ### First start
@@ -136,7 +145,7 @@ In **Now Playing**:
 | any key | Shows the controls (they hide after a few seconds) |
 | **← / →** while controls are hidden | Previous / next track |
 | **↓** to the progress bar, then **← / →** | Scrub 10 s per press (one smooth seek after you stop) |
-| ⭐ / ••• | Add/remove Favorites, or open track menu (Add to Library, Station, Go to Artist/Album) |
+| ⭐ / ••• | Toggle Favorites, or open track menu (Add to Library, Station, Go to Artist/Album) |
 | Lyrics / Up Next (bottom-right) | Toggle synced lyrics or Up Next queue (press **→** to pick a queued track) |
 
 ## Voice assistants & automation
@@ -170,7 +179,7 @@ AMTV does **not** circumvent DRM or extract tokens. Music plays through Apple's 
 
 <details><summary><b>Will it work on my TV box / Fire TV?</b></summary>
 
-It is tested on a **Xiaomi TV Box S (2nd gen), Google TV, Android 14**. It should work on any Android TV / Google TV device with Android 10+ and Widevine (that's practically all certified devices: Chromecast with Google TV, NVIDIA Shield, Mi Box, Onn, TVs with Google TV). People have also reported it working on a Changhong TV (Android 11) and a Sony Bravia (Android TV 12). Fire TV is untested — reports are welcome.
+It should work on any Android TV / Google TV device with Android 10+ and Widevine (Chromecast with Google TV, NVIDIA Shield, Xiaomi TV Box, Onn, Sony Bravia / Google TV sets). Fire TV is untested — reports are welcome.
 </details>
 
 <details><summary><b>Lossless, Dolby Atmos, music videos?</b></summary>
@@ -201,6 +210,7 @@ Apple Music shows the catalog of your Apple ID's country. Before you sign in, th
 | “Sign-in needed” every time | Make sure the TV's date and time are correct; sign in again from Settings → Website mode. |
 | No sound, or “Couldn't start playback” | Your device needs Widevine (all Google-certified TVs have it). Check that your subscription is active on music.apple.com. |
 | The pointer appears instead of the TV interface | Press **Back** — it returns from website mode to the TV interface. |
+| Background feels heavy on an older TV | Go to **Settings → Now Playing visuals** and choose **Lightweight (static background)**. |
 | Something looks wrong after an update | Settings → **Refresh data**, or clear the app's storage in Android settings (you will need to sign in again). |
 
 ## How it works
@@ -219,10 +229,11 @@ Apple Music shows the catalog of your Apple ID's country. Before you sign in, th
 ```
 
 - **No DRM tricks, no token extraction.** The interface asks Apple's API through the page's own signed-in MusicKit session and starts playback with MusicKit, like the website does.
-- **Apple's own page stays loaded but hidden** (`display: none`) — it owns the player. AMTV keeps it on a page without animated artwork and refuses the requests it would make only for itself (motion-artwork video, its own thumbnails, analytics): on a slow box this was the difference between a 20 s and a 4 s station start.
-- **Built for weak GPUs** — no blur filters or endless animations; the Now Playing background is a 64×36 blurred canvas painted once per song and stretched; lyrics advance on timers aimed at the next word, not a per-frame loop; the floating, the scrolling caption and the progress bar share one 10-per-second tick and move through paused animations, so a step never makes the page re-layer; the bars on the Now Playing tab step a few times a second, only while music plays and the top bar is on screen, and rest after a minute without a key press; Apple's hidden page is kept from animating at all.
-- **Exact play time** — MusicKit reports the time in whole seconds; the progress bar and the clock follow the player's exact time, so they never step back.
-- **Remote navigation** — a small focus engine: rows of focusable items, row memory, shelves that slide with `transform`, edge-to-tab switching, and a mouse pointer for the website mode.
+- **Apple's own page stays loaded but hidden** (`display: none`) — it owns the player. AMTV keeps it on a page without animated artwork and refuses background requests it would make only for itself (motion-artwork HLS video, its own thumbnails, analytics).
+- **Lightweight fluid backdrop for TV GPUs** — the Now Playing screen downsamples the artwork into a tone-tuned 8×8 color grid and renders a 2-vortex domain-warped liquid-marble shader onto a tiny `64×36` WebGL canvas (or `32×18` 2D Canvas CPU fallback), hardware-upscaled by the compositor. No `exp()`/`pow()` in the shader, single-texture sampling when not cross-fading, ~20 fps timer cadence (bypassing `page.js`’s `requestAnimationFrame` hook), 64-bit JS phase wrapping to prevent FP16 drift over long sessions, brief GPU yield during remote input, and a static-background mode in Settings.
+- **Smooth GPU transitions & timer-driven lyrics** — single/2-column/idle player poses animate via a single GPU `transform`; lyrics advance on timers scheduled for the next word rather than a per-frame loop; OLED drift, marquee text, and scrubber updates share one 10 Hz tick.
+- **Exact play time** — MusicKit reports time in whole seconds; the scrubber and timestamps follow the underlying player's exact time so they never jump backwards.
+- **Remote navigation** — a lightweight focus engine with row memory, `transform`-based shelves, edge-to-tab switching, and an on-screen pointer for website mode.
 
 Code map:
 
@@ -230,14 +241,15 @@ Code map:
 |---|---|
 | `src/com/megarohas/amtv/MainActivity.java` | WebView, splash, remote key routing, intents, request filter |
 | `src/com/megarohas/amtv/Cursor.java` | the on-screen pointer for website mode |
-| `res/raw/page.js` | small fixes injected into Apple's page |
-| `res/raw/tv_i18n.js` | the interface's translations: one table per language, keyed by the Russian originals |
-| `res/raw/tv_core.js` | the TV interface: focus engine, tabs, API helpers, playback |
-| `res/raw/tv_screens.js` | Home, Browse, Radio, Library, Search, Settings, album / playlist / artist |
-| `res/raw/tv_player.js` | Now Playing: background, lyrics, scrubbing, favorites |
-| `res/raw/signin.js` | Apple's sign-in page adapted for the remote: focus ring, arrows, OK opens the keyboard (presentation only, it never reads what you type) |
-| `res/values*/strings.xml` | the start screen's lines in each language |
-| `res/raw/brand.js` | branding knobs (icons, font) — the one file a custom build swaps |
+| `res/raw/page.js` | small fixes injected into Apple's page (blocks motion-artwork HLS, freezes hidden scene rAF) |
+| `res/raw/tv_i18n.js` | interface translations (9 languages, keyed by the Russian originals) |
+| `res/raw/tv_core.js` | TV interface shell: focus engine, tabs, unified motion tokens, API helpers, playback |
+| `res/raw/tv_screens.js` | Home, Browse, Radio, Library, Search, Settings (including visuals mode), album / playlist / artist |
+| `res/raw/tv_player.js` | Now Playing: liquid-marble WebGL/Canvas backdrop, 2-column layout, synced lyrics, Up Next queue, scrubbing, favorites |
+| `res/raw/signin.js` | Apple's sign-in page adapted for the remote (presentation only, never reads input) |
+| `res/values*/strings.xml` | start screen strings in each language |
+| `res/raw/brand.js` | branding knobs (icons, font) |
+| `.github/workflows/build.yml` | GitHub Actions APK build, persistent keystore signing, and tag release attachment |
 | `tools/cdp.mjs` | Chrome DevTools helper: inspect and hot-reload the interface on a real TV |
 
 ## Build from source
@@ -247,16 +259,18 @@ No Gradle — the Makefile calls the Android SDK tools directly; a build takes a
 Requirements: **Android SDK** (build-tools 36.0.0, platform `android-36`), **JDK 17 or newer**, `make`, `adb`.
 
 ```bash
-git clone https://github.com/megarohas/apple-music-android-tv.git
+git clone https://github.com/minato-08/apple-music-android-tv.git
 cd apple-music-android-tv
 make                                   # → build/amtv.apk (signed with your debug key)
 make install TV=192.168.1.50:5555      # adb-connected TV box; or put `TV = …` into local.mk
 make start
 
-make dev-install && make dev-start    # a separate “AMTV Dev” app next to it (own sign-in and data) for testing
+make dev-install && make dev-start     # a separate “AMTV Dev” app next to it (own sign-in and data) for testing
 ```
 
 Paths can be overridden: `make SDK=/path/to/sdk BT=$SDK/build-tools/36.0.0`.
+
+You can also build via **GitHub Actions** (`.github/workflows/build.yml`): push a `v*` tag to automatically build and attach `amtv.apk` to a GitHub Release. Setting the repository secret `ANDROID_KEYSTORE_BASE64` (base64-encoded keystore with alias `androiddebugkey` / password `android`) keeps the APK signature consistent across releases.
 
 Develop on a real TV without reinstalling:
 
@@ -267,27 +281,16 @@ node tools/cdp.mjs eval '__tv.boot()'          # hot-reloaded interface
 node tools/cdp.mjs shot screen.png             # or inspect in chrome://inspect
 ```
 
-Custom branding (your own icons and font) goes into `res/raw/brand.js` plus `assets/fonts/` — see the comments in that file.
-
-### Adding a language
-
-1. `res/raw/tv_i18n.js` — copy the English table, translate the values and add the language to `LANGS` (its code and its own name).
-2. `res/values-<code>/strings.xml` — the seven lines of the start screen.
-3. `res/raw/signin.js` — the one-line remote hint on Apple's sign-in page.
-4. Optionally `README.<code>.md`, linked from the language line at the top of every README.
-
-Keep the strings about as long as the English ones: the top bar and the player have little room. Then `make`, and look at every tab on a TV.
-
 ## Credits
 
-- [**JObersi10/apple-music-tv**](https://github.com/JObersi10/apple-music-tv) — a native Android TV Apple Music client whose research on Apple's web API (endpoints for Home, Browse, Radio, lyrics, favorites) and TV UX ideas helped a lot. No code was copied. That project decrypts streams itself; AMTV deliberately doesn't and lets Apple's player do the playback.
+- [**megarohas/apple-music-android-tv**](https://github.com/megarohas/apple-music-android-tv) — the upstream AMTV project that this fork is built on.
+- [**JObersi10/apple-music-tv**](https://github.com/JObersi10/apple-music-tv) — a native Android TV Apple Music client whose research on Apple's web API and TV UX ideas helped upstream AMTV.
 - [**Material Icons**](https://github.com/google/material-design-icons) (Apache License 2.0) — the base of AMTV's icon set. See [NOTICE](NOTICE).
-- **Translations** — French by [NeoNathoon](https://github.com/NeoNathoon). The other languages have not been checked by native speakers yet: corrections are welcome as pull requests.
 - **Apple MusicKit on the Web** — Apple's player and API that AMTV talks to.
 
 ## Legal
 
-AMTV is an independent open-source project, **not affiliated with, authorized or endorsed by Apple Inc.** Apple, Apple Music and Apple ID are trademarks of Apple Inc., used here only to describe what the app works with. AMTV doesn't include Apple's fonts, icons or logos, doesn't modify or circumvent DRM and requires a valid Apple Music subscription. Album artwork in the screenshots belongs to its owners and is shown for illustration.
+AMTV is an independent open-source project, **not affiliated with, authorized or endorsed by Apple Inc.** Apple, Apple Music and Apple ID are trademarks of Apple Inc., used here only to describe what the app works with. AMTV doesn't include Apple's fonts, icons or logos, doesn't modify or circumvent DRM and requires a valid Apple Music subscription.
 
 ## License
 

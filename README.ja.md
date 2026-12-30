@@ -4,17 +4,18 @@
 
 # AMTV（Apple Music 本家風 UI フォーク）— Android TV・Google TV 向け Apple Music
 
-**[megarohas/apple-music-android-tv](https://github.com/megarohas/apple-music-android-tv) をベースに、再生画面を Apple Music 本家（macOS / iPadOS フルスクリーン）風の見た目と動き・超軽量な液面マーブル背景へ刷新したフォーク版です。**
+**[megarohas/apple-music-android-tv](https://github.com/megarohas/apple-music-android-tv) をベースに、再生画面を Apple Music 本家（macOS / iPadOS フルスクリーン）風の見た目・モーションと超軽量な液面マーブル背景へ刷新したフォーク版です。**
 
 [![APK をダウンロード](https://img.shields.io/github/v/release/minato-08/apple-music-android-tv?label=APK%20%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89&color=fa233b&style=for-the-badge)](https://github.com/minato-08/apple-music-android-tv/releases/latest/download/amtv.apk)
 &nbsp;
 [![ライセンス：MIT](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-MIT-333?style=for-the-badge)](LICENSE)
 
-[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Русский](README.ru.md) · [हिन्दी](README.hi.md) · **日本語** · [简体中文](README.zh-CN.md)
+[English](README.md) · **日本語**  
+<sub>他言語ドキュメント（上流版ベース）：[Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt-BR.md) · [Русский](README.ru.md) · [हिन्दी](README.hi.md) · [简体中文](README.zh-CN.md)</sub>
 
-[このフォークでの変更点](#このフォークでの変更点) · [5 分でインストール](#インストール) · [リモコン操作](#リモコンでの操作) · [よくある質問](#よくある質問) · [しくみ](#しくみ)
+[このフォークでの変更点](#このフォークでの変更点) · [スクリーンショット](#スクリーンショット) · [5 分でインストール](#インストール) · [リモコン操作](#リモコンでの操作) · [よくある質問](#よくある質問) · [しくみ](#しくみ)
 
-<img src="docs/screenshots/now_controls.jpg" width="820" alt="テレビに表示された AMTV の「再生中」画面">
+<img src="docs/screenshots/now_lyrics_ja.jpg" width="820" alt="日本語の同期歌詞と液面マーブル背景を表示した AMTV の再生画面">
 
 </div>
 
@@ -24,13 +25,14 @@
 
 上流の [megarohas/apple-music-android-tv](https://github.com/megarohas/apple-music-android-tv)（`v1.0.9`）をもとに、低スペックな Android TV でも軽快に動く設計を守りつつ、**再生画面と全体のモーションを Apple Music 本家風に刷新**しています：
 
-- **超軽量な液面マーブル流体背景** — アートワークから 8×8 のトーン調整済みカラーパレットを抽出し、2つの渦とドメインワーピングで液面のマーブル模様をゆっくり描画（`64×36` WebGL / `32×18` 2D Canvas フォールバック、VSync 同期 ~20fps）。曲の切り替え時も滑らかに色が溶け替わります。
-- **本家フルスクリーン準拠のレイアウト＆モーション** — 一時停止でキュッと縮小する大きな正方形アートワーク、左揃えの「曲名 / アーティスト — アルバム名」と ★ / ••• ボタン、丸ノブ付きの白いシークバー（経過時間 / 残り時間 `-M:SS`）、1行トランスポート（シャッフル・前へ・再生/一時停止・次へ・リピート）、右下角の歌詞・次に再生ボタン。パネル開閉時は GPU `transform` で中央 ⇄ 2カラムが滑らかにスライドします。
+- **超軽量な液面マーブル流体背景** — アートワークから 8×8 のトーン調整済みカラーグリッドを抽出し、2つの渦とドメインワーピングで液面のマーブル模様をゆっくり描画（`64×36` WebGL / `32×18` 2D Canvas フォールバック、GPU ハードウェア拡大）。~20fps のタイマー駆動で `page.js` の `requestAnimationFrame` フック負荷を回避し、さらに位相を JS（64-bit）側で `[0, 2π)` に折り返して渡すことで、Mali 系 GPU（FP16）で長時間再生してもカクつきません。
+- **本家フルスクリーン準拠のレイアウト＆GPU トランジション** — 一時停止でキュッと縮小する大きな正方形アートワーク、左揃えの「曲名 / アーティスト — アルバム名」と ★ / ••• ボタン、丸ノブ付きの白いシークバー（経過時間 / 残り時間 `-M:SS`）、1行トランスポート（シャッフル・前へ・再生/一時停止・次へ・リピート）、右下角の歌詞・次に再生ボタン。中央・2カラム・アイドル状態の間を単一の GPU `transform` で滑らかに遷移します。
 - **独立した「次に再生（キュー）」パネル** — サムネイル付きの曲リストを表示し、リモコンの **→** で曲を選んで **OK** で即ジャンプ再生できます。
-- **日本語同期歌詞の改善** — 日本語（CJK）の音節・文節ハイライトと自然な折り返し、間奏ドット（`• • •`）、およびキャッシュ再表示時のハイライト不具合を修正しました。
+- **日本語同期歌詞の改善** — 日本語（CJK）の自然な折り返しと音節ハイライト、間奏ドット（`• • •`）、および画面・メニュー・トースト全体の統一されたモーションを実装しました。
 - **3 段階のエフェクト設定** — 「設定 → 再生画面のエフェクト」から **バランス（動く背景・軽快）**（初期設定）／ **フル（動く背景・歌詞ぼかし）** ／ **軽量（静止背景・最軽量）** を選べます。
+- **固定署名鍵による継続アップデート対応** — GitHub Actions で同じ署名鍵を使って自動ビルド・リリースしているため、このフォーク版同士のアップデートは Apple ID の再ログインなしで上書き更新できます。
 
-> **注意：** 上流版とは別の署名鍵でビルドしているため、上流の AMTV が入っている場合は初回のみアンインストールしてからインストールしてください。このフォーク版同士のアップデートは上書きインストールでサインイン状態が維持されます。
+> **注意：** 上流版とは別の署名鍵でビルドしているため、上流の AMTV が入っている場合は初回のみアンインストールしてからインストールしてください。
 
 ## AMTV とは
 
@@ -40,7 +42,7 @@
 
 - Apple ID でのサインインは**一度だけ**。Apple 自身のサインインページで行います。
 - リモコンの矢印キーで**ホーム、見つける、ラジオ、ライブラリ、検索**の各画面を見て回れます。
-- OK を押せば音楽が流れ、落ち着いたフルスクリーンの**再生中**画面が表示されます。
+- OK を押せば音楽が流れ、Apple Music 本家風のフルスクリーン**再生中**画面が表示されます。
 
 無料のオープンソースで、**ハックは一切ありません**。内部では **Apple 公式の Webプレーヤー**（[music.apple.com](https://music.apple.com)）を動かし、その上にテレビ向けのインターフェイスを載せているだけです。再生、DRM、アカウントはすべて Apple の管理下にとどまります。
 
@@ -48,20 +50,27 @@
 
 ## スクリーンショット
 
+### 刷新した再生画面・設定画面（フォーク版）
+
+| | |
+|:---:|:---:|
+| <img src="docs/screenshots/now_controls.jpg" alt="通常再生中：中央アートワークと液面マーブル背景、丸ノブ付きシークバー"> | <img src="docs/screenshots/now_calm.jpg" alt="アイドル鑑賞モード：コントロールが隠れた落ち着いた表示"> |
+| **再生中（通常）** — 中央アートワーク、白ノブ付きシークバー、1行トランスポート | **アイドル鑑賞モード** — 数秒後にコントロールが自動で隠れます |
+| <img src="docs/screenshots/now_queue.jpg" alt="次に再生（キュー）パネルを表示した2カラム画面"> | <img src="docs/screenshots/settings.jpg" alt="3段階の再生画面エフェクト設定が追加された設定画面"> |
+| **次に再生（Up Next）** — サムネイル付きキュー。**→** で選曲して即再生 | **設定** — 3段階の再生画面エフェクト、言語、Webサイトモード |
+
+### ブラウズ・検索などの画面
+
 | | |
 |:---:|:---:|
 | <img src="docs/screenshots/browse.jpg" alt="「見つける」：テレビに表示された Apple Music 編集部のおすすめ"> | <img src="docs/screenshots/radio.jpg" alt="「ラジオ」：Apple Music 1、Hits、Country のライブラジオ"> |
 | **見つける** — Apple 編集部のおすすめ、新着ミュージック、チャート | **ラジオ** — Apple Music 1、Hits、Country とラジオ番組 |
-| <img src="docs/screenshots/now_calm.jpg" alt="「再生中」：アートワーク、曲名、アーティスト名だけの表示"> | <img src="docs/screenshots/now_lyrics.jpg" alt="単語単位で同期する歌詞を表示した「再生中」画面"> |
-| **再生中** — 落ち着いた表示。どのキーを押してもコントロールが現れます | **歌詞** — 単語単位で同期、初期設定ではオフ |
 | <img src="docs/screenshots/album.jpg" alt="曲リストと「再生」「シャッフル」ボタンのあるアルバムページ"> | <img src="docs/screenshots/artist.jpg" alt="バイオグラフィとトップソングのあるアーティストページ"> |
 | **アルバム** — 人気の曲に印、「再生」/「シャッフル」 | **アーティスト** — バイオグラフィ、トップソング、アルバム、同じタイプのアーティスト |
 | <img src="docs/screenshots/search.jpg" alt="アーティストと曲の検索結果"> | <img src="docs/screenshots/menu.jpg" alt="OK 長押しメニュー：「次に再生」「最後に再生」「ライブラリに追加」"> |
 | **検索** — テレビの画面キーボードで入力 | **OK 長押し** — 次に再生、最後に再生、ライブラリに追加、ステーション |
-| <img src="docs/screenshots/settings.jpg" alt="「設定」：Webサイトモード、言語、サインアウト"> | <img src="docs/screenshots/splash.jpg" alt="読み込み中の内容を表示する起動画面"> |
-| **設定** — 言語、Webサイトモード、サインアウト | **起動画面** — いま何をしているかを表示 |
 
-*スクリーンショットは英語のインターフェイスです。テレビの言語が日本語なら、インターフェイスも日本語で表示されます。*
+*※ テレビの言語設定が日本語なら、UI はすべて日本語で表示されます。*
 
 ## 機能
 
@@ -71,12 +80,12 @@
 - 📚 **ライブラリ** — 最近追加した項目、プレイリスト、アルバム、アーティスト、曲。
 - 🔍 **検索** — アーティスト、曲、アルバム、プレイリスト、ステーションを検索でき、検索履歴も残ります。
 - 💿 **アルバム、プレイリスト、アーティストのページ** — 「再生」「シャッフル」「ライブラリに追加」。人気の曲には Apple Music と同じように印が付きます。
-- 🎵 **再生中** — 大きなアートワーク、なめらかな曲の切り替え、アートワークの色に染まる背景。コントロールは自動で隠れ、隠れている間は **←/→ で曲をスキップ**でき、なめらかに動くつまみで再生位置を調整できます。長い曲名はスクロールし、アートワーク、曲名、アーティスト名、時計がまとめてゆっくり漂うので、画面に焼き付きが残りません。音楽の再生中はテレビのスクリーンセーバーが起動せず、その間「再生中」タブのバーが動きます。
-- ⭐ **お気に入り** — プレーヤーの星ボタン（Apple Music の ⭐ と同じ）。
-- 📝 **歌詞** — Apple Music の、単語単位で同期する歌詞（プレーヤーの歌詞ボタンでオンにします）。
-- 🗣️ **音声操作と自動化への対応** — アプリの外からステーションを開始したり、曲をスキップしたりできます（[自動化](#音声アシスタントと自動化)を参照）。オープンソースの音声リモコン [megarohas_tv_voice](https://github.com/megarohas/megarohas_tv_voice) と連携できます。
-- 🌐 **9 言語のインターフェイス** — English、Deutsch、Español、Français、Português、Русский、हिन्दी、日本語、简体中文。テレビの言語に従います。「設定」→「言語」には、すべての言語がそれぞれの言語での名前で並びます。
-- 🐢 **非力な TV ボックスでも軽快** — Xiaomi TV Box S（4×Cortex-A55、Mali-G31、RAM 2 GB）で調整済み：アイドル時の CPU 使用率はほぼ 0%、終わりのないアニメーションはなく、バックグラウンドでのダウンロードもありません。
+- 🎵 **Apple Music 本家風の再生画面** — 大きな正方形アートワーク、ジャケットの色から生成する液面マーブル背景、滑らかな GPU トランジション。コントロールは自動で隠れ、隠れている間は **←/→ で曲をスキップ**できます。OLED 焼き付き防止の微細なドリフトや、再生中のスクリーンセーバー抑止にも対応しています。
+- 📝 **同期歌詞 & 次に再生（Up Next）** — 単語・音節単位で同期する歌詞（日本語の折り返し対応）と、サムネイル付きのキューパネルを右下のボタンで切り替えられます。
+- ⭐ **お気に入り & 曲メニュー** — 星ボタンでのお気に入り切替に加え、••• ボタンからライブラリ追加・ステーション作成・アーティスト／アルバム画面への移動ができます。
+- ⚡ **非力な TV ボックスでも軽快** — Mali-G31 / Cortex-A55 クラスの端末向けに、超低解像度シェーダーのハードウェア拡大・リモコン操作時の一時 GPU 譲歩を採用。設定から **軽量（静止背景）** にも切り替えられます。
+- 🗣️ **音声操作と自動化への対応** — Android インテント経由でステーション再生や曲送りを行えます（[自動化](#音声アシスタントと自動化)を参照）。オープンソースの音声リモコン [megarohas_tv_voice](https://github.com/megarohas/megarohas_tv_voice) とも連携できます。
+- 🌐 **9 言語のインターフェイス** — English、Deutsch、Español、Français、Português、Русский、हिन्दी、日本語、简体中文。テレビの言語に自動で従います。
 - 🖱️ **Webサイトモード** — 画面上のポインタで操作する、Apple Music のフル機能の Webサイト。TV インターフェイスでまだできないことに使えます。
 
 ## インストール
@@ -108,7 +117,7 @@
 
 ```bash
 adb connect <テレビのIP>:5555
-adb install amtv.apk
+adb install -r amtv.apk
 ```
 
 ### 初回起動
@@ -156,7 +165,7 @@ adb shell am start -n com.megarohas.amtv/.MainActivity --es cmd favorite    # �
 adb shell am start -n com.megarohas.amtv/.MainActivity --es cmd unfavorite  # お気に入りから削除（お気に入りでなければ何もしない）
 ```
 
-ID は Apple Music のリンクに含まれているものです（`music.apple.com/…/playlist/…/pl.xxxx`、ステーションは `ra.…`、アルバムは数字）。音声リモコン [megarohas_tv_voice](https://github.com/megarohas/megarohas_tv_voice) はまさにこの仕組みを使っています：「リモコン、音楽をかけて」と話しかけると TV ボックスが起動し、AMTV が開いて、あなたのステーションが流れ始めます。
+ID は Apple Music のリンクに含まれているものです（`music.apple.com/…/playlist/…/pl.xxxx`、ステーションは `ra.…`、アルバムは数字）。音声リモコン [megarohas_tv_voice](https://github.com/megarohas/megarohas_tv_voice) はまさにこの仕組みを使っています。
 
 ## よくある質問
 
@@ -172,7 +181,7 @@ AMTV は DRM を回避したり、トークンを抜き出したりは**しま�
 
 <details><summary><b>手持ちの TV ボックスや Fire TV で動きますか？</b></summary>
 
-**Xiaomi TV Box S（第 2 世代）、Google TV、Android 14** で動作を確認しています。Android 10 以降と Widevine を備えた Android TV / Google TV デバイスなら動くはずです（認定デバイスのほぼすべてが該当します：Chromecast with Google TV、NVIDIA Shield、Mi Box、Onn、Google TV 搭載のテレビ）。Changhong のテレビ（Android 11）や Sony Bravia（Android TV 12）で動いたという報告もあります。Fire TV は未検証です。報告をお待ちしています。
+Android 10 以降と Widevine を備えた Android TV / Google TV デバイス（Chromecast with Google TV、NVIDIA Shield、Xiaomi TV Box、Onn、Sony Bravia など）で動作します。Fire TV は未検証です。
 </details>
 
 <details><summary><b>ロスレス、Dolby Atmos、ミュージックビデオは？</b></summary>
@@ -203,6 +212,7 @@ Apple Music には、Apple ID の国のカタログが表示されます。サ�
 | 毎回「サインインが必要です」と表示される | テレビの日付と時刻が正しいか確認し、「設定」→「Webサイトモード」からサインインし直してください。 |
 | 音が出ない、または「再生できませんでした」と表示される | デバイスに Widevine が必要です（Google 認定のテレビにはすべて搭載されています）。music.apple.com でサブスクリプションが有効か確認してください。 |
 | TV インターフェイスの代わりにポインタが表示される | **戻る**を押してください。Webサイトモードから TV インターフェイスに戻ります。 |
+| 古いテレビで背景の動きが重く感じる | 「設定」→「**再生画面のエフェクト**」で **軽量（静止背景）** を選んでください。 |
 | アップデート後に表示がおかしい | 「設定」→「**データを更新**」を実行するか、Android の設定でアプリのストレージを消去してください（もう一度サインインが必要になります）。 |
 
 ## しくみ
@@ -221,10 +231,11 @@ Apple Music には、Apple ID の国のカタログが表示されます。サ�
 ```
 
 - **DRM の小細工もトークンの抽出もありません。** インターフェイスは、ページ自身のサインイン済み MusicKit セッションを通じて Apple の API に問い合わせ、Webサイトと同じように MusicKit で再生を開始します。
-- **Apple 自身のページは読み込まれたまま非表示になっています**（`display: none`）。プレーヤーを持っているのはこのページです。AMTV はこのページを動くアートワークのないページにとどめ、このページが自分のためだけに行うリクエスト（モーションアートワークの動画、独自のサムネイル、アナリティクス）を拒否します。低速なボックスでは、これがステーション開始までの 20 秒と 4 秒の差になりました。
-- **非力な GPU 向けの設計** — ぼかしフィルタや終わりのないアニメーションは使いません。「再生中」の背景は、曲ごとに 1 回だけ描いて引き伸ばす 64×36 のぼかしたキャンバスです。歌詞はフレームごとのループではなく、次の単語に合わせたタイマーで進みます。漂う動き、スクロールするキャプション、進行状況バーは 1 秒に 10 回の共通のティックで動き、一時停止したアニメーションを使って移動するため、1 ステップごとにページのレイヤーが作り直されることはありません。「再生中」タブのバーは、音楽の再生中かつ上部のバーが画面に出ているときだけ 1 秒に数回更新され、キー操作がないまま 1 分たつと止まります。Apple の非表示のページには、アニメーションを一切させません。
-- **正確な再生時間** — MusicKit は時間を秒単位の整数で返しますが、進行状況バーと時間表示はプレーヤーの正確な時間に従うため、表示が後戻りすることはありません。
-- **リモコンでのナビゲーション** — 小さなフォーカスエンジン：フォーカスできる項目の行、行ごとの位置の記憶、`transform` でスライドするシェルフ、端からのタブ切り替え、Webサイトモード用のマウスポインタ。
+- **Apple 自身のページは読み込まれたまま非表示になっています**（`display: none`）。プレーヤーを持っているのはこのページです。AMTV はこのページを動くアートワークのないページにとどめ、モーションアートワーク動画（HLS）や独自のサムネイル・アナリティクスのリクエストを遮断します。
+- **TV 向け GPU に最適化した液面マーブル背景** — 「再生中」画面では、ジャケット画像を 8×8 のトーン調整済みカラーグリッドへ縮小抽出し、`64×36` の極小 WebGL キャンバス（非対応環境では `32×18` 2D Canvas）上で 2 渦ドメインワーピングの液面マーブルを描画して GPU 合成器で滑らかに拡大表示します。シェーダーから重い `exp()`/`pow()` を排除し、非クロスフェード時は 1 テクスチャのみ参照。~20fps タイマー駆動により `page.js` の `requestAnimationFrame` フックを回避し、さらに JS（64-bit）側で位相を `[0, 2π)` に折り返してから GPU へ渡すことで Mali 系 FP16 GPU でも長時間再生でカクつきません。リモコン入力時は一時的に GPU を譲歩し、設定から静止背景へ切り替えることもできます。
+- **GPU トランジションとタイマー駆動の歌詞** — 中央・2カラム・アイドル状態の切り替えは単一の GPU `transform` で処理します。歌詞はフレームごとのループではなく次の単語に合わせたタイマーで進み、OLED 焼き付き防止のドリフト・曲名スクロール・シークバー更新は 1 秒に 10 回の共通ティックで動きます。
+- **正確な再生時間** — MusicKit は時間を秒単位の整数で返しますが、進行状況バーと時間表示は内部プレーヤーの正確な時間に従うため、表示が後戻りすることはありません。
+- **リモコンでのナビゲーション** — 行ごとの位置記憶、`transform` でスライドするシェルフ、端からのタブ切り替え、Webサイトモード用のマウスポインタを備えた軽量フォーカスエンジンです。
 
 コードの構成：
 
@@ -232,15 +243,16 @@ Apple Music には、Apple ID の国のカタログが表示されます。サ�
 |---|---|
 | `src/com/megarohas/amtv/MainActivity.java` | WebView、スプラッシュ画面、リモコンのキーの振り分け、インテント、リクエストフィルタ |
 | `src/com/megarohas/amtv/Cursor.java` | Webサイトモード用の画面上のポインタ |
-| `res/raw/page.js` | Apple のページに注入する小さな修正 |
-| `res/raw/tv_i18n.js` | インターフェイスの翻訳：言語ごとに 1 つの表で、キーはロシア語の原文 |
-| `res/raw/tv_core.js` | TV インターフェイス：フォーカスエンジン、タブ、API ヘルパー、再生 |
-| `res/raw/tv_screens.js` | ホーム、見つける、ラジオ、ライブラリ、検索、設定、アルバム / プレイリスト / アーティスト |
-| `res/raw/tv_player.js` | 再生中：背景、歌詞、シーク、お気に入り |
-| `res/raw/signin.js` | リモコン向けに調整した Apple のサインインページ：フォーカスリング、矢印キー、OK でキーボードを開く（見た目だけの調整で、入力内容は一切読み取りません） |
+| `res/raw/page.js` | Apple のページに注入する最適化（モーションアートワーク HLS 遮断、非表示シーンの rAF 停止） |
+| `res/raw/tv_i18n.js` | インターフェイスの翻訳（9 言語、ロシア語の原文をキーに持つ辞書） |
+| `res/raw/tv_core.js` | TV インターフェイスの土台：フォーカスエンジン、タブ、共通モーション設定、API ヘルパー、再生制御 |
+| `res/raw/tv_screens.js` | ホーム、見つける、ラジオ、ライブラリ、検索、設定（エフェクト設定含む）、アルバム / プレイリスト / アーティスト |
+| `res/raw/tv_player.js` | 再生中画面：液面マーブル WebGL/Canvas 背景、2カラム遷移、同期歌詞、次に再生キュー、シーク、お気に入り |
+| `res/raw/signin.js` | リモコン向けに調整した Apple のサインインページ（見た目のみの調整で、入力内容は読み取りません） |
 | `res/values*/strings.xml` | 各言語の起動画面の文言 |
-| `res/raw/brand.js` | ブランディングの設定（アイコン、フォント）。カスタムビルドで差し替えるのはこのファイルだけです |
-| `tools/cdp.mjs` | Chrome DevTools 用のヘルパー：実機のテレビでインターフェイスを調べたり、ホットリロードしたりできます |
+| `res/raw/brand.js` | ブランディングの設定（アイコン、フォント） |
+| `.github/workflows/build.yml` | GitHub Actions での APK 自動ビルド、固定鍵署名、タグリリースへの自動添付 |
+| `tools/cdp.mjs` | Chrome DevTools 用のヘルパー：実機のテレビでインターフェイスを調べたりホットリロードしたりできます |
 
 ## ソースからビルド
 
@@ -249,16 +261,18 @@ Gradle は使いません。Makefile が Android SDK のツールを直接呼び
 必要なもの：**Android SDK**（build-tools 36.0.0、プラットフォーム `android-36`）、**JDK 17 以降**、`make`、`adb`。
 
 ```bash
-git clone https://github.com/megarohas/apple-music-android-tv.git
+git clone https://github.com/minato-08/apple-music-android-tv.git
 cd apple-music-android-tv
 make                                   # → build/amtv.apk（自分のデバッグ鍵で署名）
 make install TV=192.168.1.50:5555      # adb で接続した TV ボックス。または local.mk に `TV = …` と書く
 make start
 
-make dev-install && make dev-start    # テスト用に、別アプリ「AMTV Dev」を並べてインストール（サインインとデータは別）
+make dev-install && make dev-start     # テスト用に、別アプリ「AMTV Dev」を並べてインストール（サインインとデータは別）
 ```
 
 パスは上書きできます：`make SDK=/path/to/sdk BT=$SDK/build-tools/36.0.0`。
+
+**GitHub Actions**（`.github/workflows/build.yml`）での自動ビルドにも対応しています。`v*` タグを push すると自動で APK がビルドされて GitHub Release に添付されます。リポジトリの Secret に `ANDROID_KEYSTORE_BASE64`（alias `androiddebugkey` / パスワード `android` のキーストアを base64 化したもの）を登録すると、毎回同じ署名鍵でビルドされます。
 
 再インストールせずに実機のテレビで開発するには：
 
@@ -269,27 +283,16 @@ node tools/cdp.mjs eval '__tv.boot()'          # インターフェイスをホ�
 node tools/cdp.mjs shot screen.png             # または chrome://inspect で調べる
 ```
 
-独自のブランディング（自分のアイコンとフォント）は `res/raw/brand.js` と `assets/fonts/` に置きます。詳しくはそのファイル内のコメントを参照してください。
-
-### 言語を追加する
-
-1. `res/raw/tv_i18n.js` — 英語の表をコピーして値を翻訳し、`LANGS` にその言語（言語コードと、その言語での名前）を追加します。
-2. `res/values-<code>/strings.xml` — 起動画面の 7 行の文言。
-3. `res/raw/signin.js` — Apple のサインインページに表示する、1 行のリモコン操作のヒント。
-4. 必要に応じて `README.<code>.md`。すべての README の冒頭にある言語の行からリンクします。
-
-文字列は英語とほぼ同じ長さに収めてください。上部のバーとプレーヤーには余裕があまりありません。そのあと `make` を実行し、テレビですべてのタブを確認してください。
-
 ## クレジット
 
-- [**JObersi10/apple-music-tv**](https://github.com/JObersi10/apple-music-tv) — Android TV 用のネイティブな Apple Music クライアント。Apple の Web API に関する調査（ホーム、見つける、ラジオ、歌詞、お気に入りのエンドポイント）と、テレビ向け UX のアイデアが大いに役立ちました。コードはコピーしていません。あちらのプロジェクトはストリームを自前で復号しますが、AMTV はあえてそうせず、再生は Apple のプレーヤーに任せています。
+- [**megarohas/apple-music-android-tv**](https://github.com/megarohas/apple-music-android-tv) — このフォークのベースとなっている上流の AMTV プロジェクトです。
+- [**JObersi10/apple-music-tv**](https://github.com/JObersi10/apple-music-tv) — 上流 AMTV の開発にあたり Apple の Web API 調査やテレビ向け UX の参考とされたプロジェクトです。
 - [**Material Icons**](https://github.com/google/material-design-icons)（Apache License 2.0）— AMTV のアイコンセットのベースです。[NOTICE](NOTICE) を参照してください。
-- **翻訳** — フランス語は [NeoNathoon](https://github.com/NeoNathoon) によるものです。そのほかの言語はまだネイティブスピーカーによる確認を受けていません。修正はプルリクエストで歓迎します。
-- **Apple MusicKit on the Web** — AMTV が通信する、Apple のプレーヤーと API。
+- **Apple MusicKit on the Web** — AMTV が通信する Apple のプレーヤーと API。
 
 ## 法的事項
 
-AMTV は独立したオープンソースプロジェクトであり、**Apple Inc. と提携しておらず、Apple Inc. から許可も承認も受けていません。** Apple、Apple Music、Apple ID は Apple Inc. の商標であり、ここではこのアプリが何と連携して動作するかを説明するためにのみ使用しています。AMTV は Apple のフォント、アイコン、ロゴを含まず、DRM を改変したり回避したりせず、有効な Apple Music のサブスクリプションを必要とします。スクリーンショット内のアルバムアートワークはそれぞれの所有者に帰属し、説明のために表示しています。
+AMTV は独立したオープンソースプロジェクトであり、**Apple Inc. と提携しておらず、Apple Inc. から許可も承認も受けていません。** Apple、Apple Music、Apple ID は Apple Inc. の商標であり、ここではこのアプリが何と連携して動作するかを説明するためにのみ使用しています。AMTV は Apple のフォント、アイコン、ロゴを含まず、DRM を改変したり回避したりせず、有効な Apple Music のサブスクリプションを必要とします。
 
 ## ライセンス
 
