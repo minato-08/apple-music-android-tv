@@ -1,8 +1,8 @@
 // Now Playing: native Apple Music full-screen layout & fluid shader backdrop adapted for TV remotes.
-// - Backdrop: tiny 96×54 WebGL domain-warped fluid shader driven by 5 extracted artwork colors
-//   (deep shadow trough + rich base + vivid lights), capped at 24 fps (<1% GPU on Mali-G31) with
-//   smooth cross-song color lerping. Lightweight mode renders 1 static frame; falls back to CSS if
-//   WebGL is unavailable.
+// - Backdrop: tiny 48×27 WebGL domain-warped liquid-marble shader driven by an 8×8 extracted palette
+//   with built-in vignette, timer-driven at ~15 fps playing / ~9 fps paused (20 fps cross-fade) and
+//   64-bit JS phase wrapping to prevent FP16 drift. Lightweight mode renders 1 static frame; falls
+//   back to 32×18 2D Canvas if WebGL is unavailable.
 // - Layout: large square artwork, left-aligned title + "Artist — Album" with ★ / •••, knobbed white
 //   scrubber with elapsed / remaining time, single-row transport (Shuffle · Prev · Play · Next · Repeat),
 //   and corner Lyrics / Up Next toggles. Slides smoothly via GPU transform into 2-column mode.
@@ -23,12 +23,9 @@
   T.css(`
 .np { background: #0a090c; overflow: hidden; }
 
-/* ---- Fluid shader backdrop (96x54 WebGL upscaled smoothly by GPU) + CSS fallback ---- */
+/* ---- Fluid shader backdrop (48x27 WebGL upscaled smoothly by GPU, vignette baked in) ---- */
 .np .mesh { position: absolute; inset: 0; overflow: hidden; background: #0b0a0e; }
 .np .mesh canvas.glbg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.np .mesh .cssbg { position: absolute; inset: 0; transition: background 1.2s var(--ease); }
-.np .veil { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 0%, rgba(0,0,0,.08) 70%, rgba(0,0,0,.22) 100%); }
 
 /* ---- Page & 100% GPU transform stage (zero reflow between single / split / idle) ---- */
 .np .page { position: absolute; inset: 0; padding: 0; transition: none; }
@@ -45,10 +42,10 @@
 .np .cover-wrap { position: relative; width: 100%; display: flex; justify-content: center; }
 .np .cover { position: relative; width: 312px; height: 312px; border-radius: 12px; overflow: hidden;
   background: rgba(255,255,255,.07);
-  box-shadow: 0 26px 64px rgba(0,0,0,.44), 0 0 0 1px rgba(255,255,255,.1);
+  box-shadow: 0 22px 52px rgba(0,0,0,.42), 0 0 0 1px rgba(255,255,255,.1);
   transform: scale(1); transform-origin: 50% 50%;
-  transition: transform .52s var(--spring), box-shadow .5s var(--ease); }
-.np.paused .cover { transform: scale(.86); box-shadow: 0 10px 26px rgba(0,0,0,.32), 0 0 0 1px rgba(255,255,255,.08); }
+  transition: transform .52s var(--spring); }
+.np.paused .cover { transform: scale(.86); }
 .np .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
   opacity: 0; transform: scale(.94); transition: opacity .56s var(--ease), transform .62s var(--ease); }
 .np .cover img.show { opacity: 1; transform: scale(1); }
@@ -310,11 +307,10 @@
 
   // ---------------------------------------------------------------- lightweight WebGL fluid marble backdrop
 
-  // 128×72 buffer (~9,216 px = 1/225 of 1080p) upscaled by GPU hardware bilinear filtering:
-  // silk-smooth on 4K TVs while staying ultra-light on Mali-G31 (<1–2% GPU at 24 fps).
-  // Samples an 8×8 tone-tuned palette texture (64 clean color points, zero JPEG/text noise)
-  // across 3 counter-rotating, domain-warped fluid layers — matching Apple Music's organic
-  // marbling swirls, deep shadow troughs, and evolving multi-hue depth without circular blobs.
+  // 48×27 WebGL buffer (1,296 px) upscaled by GPU hardware bilinear filtering:
+  // silk-smooth on 4K TVs while minimizing full-screen compositor bandwidth on Mali-G31.
+  // Samples an 8×8 tone-tuned palette texture across a 2-vortex domain-warped liquid-marble field
+  // with the subtle edge vignette baked directly into the shader (eliminating an extra full-screen layer).
   const VERT_SRC = `
     attribute vec2 a_pos;
     varying vec2 v_uv;
@@ -385,12 +381,16 @@
       if (u_blend < 0.999) {
         col = mix(sampleMarble(u_texA, uv1, uv2, rib, shade), col, u_blend);
       }
+      // Subtle edge vignette baked into the shader (replaces the full-screen .veil alpha layer)
+      vec2 vd = (v_uv - vec2(0.5, 0.45)) * vec2(1.42, 1.54);
+      float vr = dot(vd, vd);
+      col *= 1.0 - clamp(vr * 0.14 + vr * vr * 0.08, 0.0, 0.22);
       gl_FragColor = vec4(col, 1.0);
     }`;
 
   function createFluidBackdrop(container) {
-    // 64×36 WebGL (2,304 px) or 32×18 CPU fallback (576 px): hardware-upscaled for silk smoothness
-    const canvas = h('canvas', { class: 'glbg', width: 64, height: 36 });
+    // 48×27 WebGL (1,296 px) or 32×18 CPU fallback (576 px): hardware-upscaled for silk smoothness
+    const canvas = h('canvas', { class: 'glbg', width: 48, height: 27 });
     const fbCanvas = h('canvas', { class: 'glbg', width: 32, height: 18 });
     let gl = null, prog = null, locs = null, texA = null, texB = null;
     let fbCtx = null, fbImg = null;
@@ -534,10 +534,13 @@
             tmpB[1] = tmpA[1] + (tmpB[1] - tmpA[1]) * b;
             tmpB[2] = tmpA[2] + (tmpB[2] - tmpA[2]) * b;
           }
+          const vdx = (px / (W - 1) - 0.5) * 1.42, vdy = (py / (H - 1) - 0.45) * 1.54;
+          const vr = vdx * vdx + vdy * vdy;
+          const vig = 1 - Math.min(0.22, vr * 0.14 + vr * vr * 0.08);
           const idx = (py * W + px) * 4;
-          d[idx] = Math.round(tmpB[0] * 255);
-          d[idx + 1] = Math.round(tmpB[1] * 255);
-          d[idx + 2] = Math.round(tmpB[2] * 255);
+          d[idx] = Math.round(tmpB[0] * vig * 255);
+          d[idx + 1] = Math.round(tmpB[1] * vig * 255);
+          d[idx + 2] = Math.round(tmpB[2] * vig * 255);
           d[idx + 3] = 255;
         }
       }
@@ -595,8 +598,9 @@
       }
     }
 
-    // Timer-driven ~20 fps loop: avoids page.js's window.requestAnimationFrame wrapper (which allocates
-    // new Error().stack on every rAF call after 3 s) and avoids waking Chromium at 60 Hz needlessly.
+    // Timer-driven adaptive loop (~15 fps playing, ~9 fps paused, ~20 fps during cross-fade):
+    // avoids page.js's window.requestAnimationFrame wrapper (new Error().stack after 3 s) and
+    // cuts full-screen 1080p compositor re-composites by 25–55%.
     function loop() {
       clearTimeout(timer);
       if (!visible) { running = false; return; }
@@ -609,7 +613,7 @@
       drawFrame(now);
       if (rich || blending) {
         running = true;
-        timer = setTimeout(loop, blending ? 42 : 50);
+        timer = setTimeout(loop, blending ? 50 : (paused ? 110 : 66));
       } else {
         running = false;
       }
@@ -664,7 +668,6 @@
 
     const mesh = h('div', 'mesh');
     s.el.insertBefore(mesh, s.page);
-    s.el.insertBefore(h('div', 'veil'), s.page);
     const fluid = createFluidBackdrop(mesh);
 
     const applyRich = () => {
@@ -886,6 +889,7 @@
       updatePose();
       lastFill = -1;
       paintProgress();
+      driftStep();
       clearTimeout(idleTimer);
       const wait = T.cur() === pr ? 15000 : (panelMode === 'queue' && right.contains(T.cur()) ? 20000 : CHROME_MS);
       idleTimer = setTimeout(goIdle, wait);
@@ -1519,11 +1523,14 @@
     function driftStep() {
       clearTimeout(driftTimer);
       if (s.el.hidden || !s.el.isConnected) { fluid.setState({ visible: false }); return; }
-      const t = (performance.now() - floatFrom) / 1000;
+      const now = performance.now();
+      const t = (now - floatFrom) / 1000;
       const x = FLOAT_X * Math.sin(2 * Math.PI * t / FLOAT_PX), y = FLOAT_Y * Math.sin(2 * Math.PI * t / FLOAT_PY + 1.3);
       for (const f of floaters) { f.mx(x); f.my(y); }
       paintProgress();
-      driftTimer = setTimeout(driftStep, marqStep(performance.now()) ? 50 : 100);
+      const gliding = marqStep(now);
+      const delay = gliding ? 50 : ((idle() && !marqs.size) ? 1000 : 400);
+      driftTimer = setTimeout(driftStep, delay);
     }
 
     s.ondrop = () => { clearTimeout(idleTimer); clearTimeout(clockTimer); clearTimeout(tickTimer); clearTimeout(driftTimer); fluid.destroy(); };
