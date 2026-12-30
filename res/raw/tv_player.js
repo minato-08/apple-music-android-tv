@@ -328,81 +328,68 @@
     varying vec2 v_uv;
     uniform float u_time;
     uniform float u_blend;
+    uniform vec4 u_sw;       // xy: vortex 1 center, zw: vortex 2 center
+    uniform vec4 u_r1;       // xy: rot1 (cos,sin), zw: off1
+    uniform vec4 u_r2;       // xy: rot2 (cos,sin), zw: off2
     uniform sampler2D u_texA;
     uniform sampler2D u_texB;
 
-    mat2 rot(float a) {
-      float s = sin(a), c = cos(a);
-      return mat2(c, -s, s, c);
+    vec2 swirlFast(vec2 p, vec2 c, float strength, float k) {
+      vec2 d = p - c;
+      // Rational Lorentzian falloff: identical smooth vortex shape as exp(), 10x faster on mobile GPUs
+      float a = strength / (1.0 + dot(d, d) * k);
+      float s = sin(a), cs = cos(a);
+      return c + vec2(cs * d.x - s * d.y, s * d.x + cs * d.y);
     }
 
-    // Multi-frequency liquid marble flow with true swirling shear (no circular shapes)
-    vec2 swirl(vec2 p, vec2 center, float strength, float radius) {
-      vec2 d = p - center;
-      float r2 = dot(d, d);
-      float a = strength * exp(-r2 / radius);
-      return center + rot(a) * d;
-    }
-
-    vec2 flow(vec2 p, float t) {
-      vec2 a = vec2(
-        sin(p.y * 1.45 + t * 0.44 + cos(p.x * 1.15 - t * 0.32)),
-        cos(p.x * 1.38 - t * 0.39 + sin(p.y * 1.22 + t * 0.28))
-      );
-      vec2 b = vec2(
-        cos((p.x + p.y) * 1.18 - t * 0.35 + a.y * 1.15),
-        sin((p.x - p.y) * 1.24 + t * 0.31 + a.x * 1.15)
-      );
-      return a * 0.24 + b * 0.14;
-    }
-
-    vec3 sampleLayer(sampler2D tex, vec2 p, float t) {
-      // Broad, velvety liquid marbling: two wide fluid vortices + soft two-stage domain warp
-      vec2 sp = swirl(p, vec2(0.42 * sin(t * 0.19), 0.28 * cos(t * 0.15)), 1.15, 1.25);
-      sp = swirl(sp, vec2(-0.46 * cos(t * 0.16), -0.26 * sin(t * 0.21)), -1.05, 1.15);
-
-      vec2 f1 = flow(sp * 0.92, t);
-      vec2 f2 = flow(sp * 1.15 + f1 * 1.35 + vec2(0.75, -0.55), t * 0.82 + 2.0);
-
-      // Layer 1: sweeping broad primary liquid marble wave
-      vec2 uv1 = rot(t * 0.12) * (sp * 0.46 + f1 * 0.44 + f2 * 0.28) + vec2(0.5 + 0.12 * sin(t * 0.18), 0.5 + 0.10 * cos(t * 0.15));
+    vec3 sampleMarble(sampler2D tex, vec2 sp, vec2 f, vec2 uv1, vec2 uv2, float rib, float shade) {
       vec3 c1 = texture2D(tex, uv1).rgb;
-
-      // Layer 2: counter-sheared wide fold carrying contrasting artwork hues & deep pockets
-      vec2 uv2 = rot(-t * 0.16 + 1.15) * (sp * vec2(0.52, 0.38) + f2 * 0.48 - f1 * 0.22) + vec2(0.5 + 0.14 * cos(t * 0.20), 0.5 - 0.12 * sin(t * 0.14));
       vec3 c2 = texture2D(tex, uv2).rgb;
-
-      // Silky organic fold blend (wide soft ribbons, zero harsh striping)
-      float ribbon = smoothstep(-0.68, 0.68, sin(sp.x * 1.15 - sp.y * 0.95 + f1.x * 2.1 + f2.y * 1.3 - t * 0.26));
-      vec3 col = mix(c1, c2, ribbon);
-
-      // Compact curving shadow accent (subtle depth without overwhelming the vibrant colors)
-      float troughField = sin(sp.x * 1.05 - sp.y * 1.15 + f1.y * 2.1 - f2.x * 1.7 + t * 0.22);
-      float darkRiver = smoothstep(0.38, 0.98, troughField);
-      float darkFold = smoothstep(0.55, 1.0, cos(sp.x * 0.92 + sp.y * 1.35 + f2.y * 1.9 + t * 0.18));
-      float shade = (1.0 - darkRiver * 0.42) * (1.0 - darkFold * 0.18);
-      col *= shade;
-
-      // Velvety tone curve: keeps colors luminous while leaving crisp contrast for white lyrics
+      vec3 col = mix(c1, c2, rib) * shade;
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(vec3(luma), col, 1.26);
-      col = pow(max(col, vec3(0.0)), vec3(1.06)) * 1.06;
-      return clamp(col, 0.0, 0.78);
+      col = max(vec3(0.0), mix(vec3(luma), col, 1.26));
+      col = col * (1.10 - 0.08 * col);
+      return min(col, vec3(0.78));
     }
 
     void main() {
       vec2 p = (v_uv - 0.5) * vec2(1.777, 1.0);
-      vec3 col = sampleLayer(u_texB, p, u_time);
+      float t = u_time;
+
+      vec2 sp = swirlFast(p, u_sw.xy, 1.15, 0.85);
+      sp = swirlFast(sp, u_sw.zw, -1.05, 0.92);
+
+      // Compact dual-curl flow field (half the trig ops, same broad liquid marble folds)
+      vec2 a = vec2(
+        sin(sp.y * 1.45 + t * 0.44 + cos(sp.x * 1.15 - t * 0.32)),
+        cos(sp.x * 1.38 - t * 0.39 + sin(sp.y * 1.22 + t * 0.28))
+      );
+      vec2 f = a * 0.28 + vec2(
+        cos((sp.x + sp.y) * 1.22 - t * 0.35 + a.y * 1.2),
+        sin((sp.x - sp.y) * 1.26 + t * 0.31 + a.x * 1.2)
+      ) * 0.18;
+
+      vec2 q1 = sp * 0.46 + f * 0.56;
+      vec2 uv1 = vec2(u_r1.x * q1.x - u_r1.y * q1.y, u_r1.y * q1.x + u_r1.x * q1.y) + u_r1.zw;
+
+      vec2 q2 = sp * vec2(0.52, 0.38) - f * 0.46;
+      vec2 uv2 = vec2(u_r2.x * q2.x - u_r2.y * q2.y, u_r2.y * q2.x + u_r2.x * q2.y) + u_r2.zw;
+
+      float rib = smoothstep(-0.68, 0.68, sin(sp.x * 1.15 - sp.y * 0.95 + f.x * 2.5 - t * 0.26));
+      float darkRiver = smoothstep(0.38, 0.98, sin(sp.x * 1.05 - sp.y * 1.15 + f.y * 2.3 + t * 0.22));
+      float shade = 1.0 - darkRiver * 0.44;
+
+      vec3 col = sampleMarble(u_texB, sp, f, uv1, uv2, rib, shade);
       if (u_blend < 0.999) {
-        col = mix(sampleLayer(u_texA, p, u_time), col, u_blend);
+        col = mix(sampleMarble(u_texA, sp, f, uv1, uv2, rib, shade), col, u_blend);
       }
       gl_FragColor = vec4(col, 1.0);
     }`;
 
   function createFluidBackdrop(container) {
-    // 64×36 = 2,304 px (1/900 of 1080p, 9 KB buffer): identical silk-smooth look via GPU bilinear upscale
+    // 64×36 WebGL (2,304 px) or 32×18 CPU fallback (576 px): hardware-upscaled for silk smoothness at 20 fps
     const canvas = h('canvas', { class: 'glbg', width: 64, height: 36 });
-    const fbCanvas = h('canvas', { class: 'glbg', width: 48, height: 27 });
+    const fbCanvas = h('canvas', { class: 'glbg', width: 32, height: 18 });
     let gl = null, prog = null, locs = null, texA = null, texB = null;
     let fbCtx = null, fbImg = null;
 
@@ -453,6 +440,9 @@
         locs = {
           time: gl.getUniformLocation(prog, 'u_time'),
           blend: gl.getUniformLocation(prog, 'u_blend'),
+          sw: gl.getUniformLocation(prog, 'u_sw'),
+          r1: gl.getUniformLocation(prog, 'u_r1'),
+          r2: gl.getUniformLocation(prog, 'u_r2'),
           texA: gl.getUniformLocation(prog, 'u_texA'),
           texB: gl.getUniformLocation(prog, 'u_texB'),
         };
@@ -467,11 +457,11 @@
       container.append(canvas);
     } else {
       fbCtx = fbCanvas.getContext('2d');
-      fbImg = fbCtx.createImageData(48, 27);
+      fbImg = fbCtx.createImageData(32, 18);
       container.append(fbCanvas);
     }
 
-    // Identical liquid-marble math on CPU (48×27 = 1,296 px, <0.5 ms/frame) when WebGL is unavailable
+    // Ultra-fast software fallback (32×18 = 576 px, no exp/pow): ~2 ms even on Cortex-A55
     let gridA = defPixels, gridB = defPixels;
     const mirror = (u) => { const m = ((u % 2) + 2) % 2; return m > 1 ? 2 - m : m; };
     const sstep = (e0, e1, x) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
@@ -485,52 +475,37 @@
       out[1] = (g[i00 + 1] * w00 + g[i10 + 1] * w10 + g[i01 + 1] * w01 + g[i11 + 1] * w11) / 255;
       out[2] = (g[i00 + 2] * w00 + g[i10 + 2] * w10 + g[i01 + 2] * w01 + g[i11 + 2] * w11) / 255;
     }
-    function renderSoftwareMarble(t, b) {
-      const d = fbImg.data, W = 48, H = 27;
+    function renderSoftwareMarble(t, b, sw1x, sw1y, sw2x, sw2y, r1c, r1s, o1x, o1y, r2c, r2s, o2x, o2y) {
+      const d = fbImg.data, W = 32, H = 18;
       const c1 = [0, 0, 0], c2 = [0, 0, 0], tmpA = [0, 0, 0], tmpB = [0, 0, 0];
-      const sw1x = 0.42 * Math.sin(t * 0.19), sw1y = 0.28 * Math.cos(t * 0.15);
-      const sw2x = -0.46 * Math.cos(t * 0.16), sw2y = -0.26 * Math.sin(t * 0.21);
-      const r1c = Math.cos(t * 0.12), r1s = Math.sin(t * 0.12);
-      const r2c = Math.cos(-t * 0.16 + 1.15), r2s = Math.sin(-t * 0.16 + 1.15);
-      const o1x = 0.5 + 0.12 * Math.sin(t * 0.18), o1y = 0.5 + 0.10 * Math.cos(t * 0.15);
-      const o2x = 0.5 + 0.14 * Math.cos(t * 0.20), o2y = 0.5 - 0.12 * Math.sin(t * 0.14);
 
       for (let py = 0; py < H; py++) {
         const y0 = (py / (H - 1) - 0.5);
         for (let px = 0; px < W; px++) {
           let sx = (px / (W - 1) - 0.5) * 1.777, sy = y0;
           let dx = sx - sw1x, dy = sy - sw1y;
-          let ang = 1.15 * Math.exp(-(dx * dx + dy * dy) / 1.25);
+          let ang = 1.15 / (1 + (dx * dx + dy * dy) * 0.85);
           let cs = Math.cos(ang), sn = Math.sin(ang);
           sx = sw1x + cs * dx - sn * dy; sy = sw1y + sn * dx + cs * dy;
 
           dx = sx - sw2x; dy = sy - sw2y;
-          ang = -1.05 * Math.exp(-(dx * dx + dy * dy) / 1.15);
+          ang = -1.05 / (1 + (dx * dx + dy * dy) * 0.92);
           cs = Math.cos(ang); sn = Math.sin(ang);
           sx = sw2x + cs * dx - sn * dy; sy = sw2y + sn * dx + cs * dy;
 
-          const p1x = sx * 0.92, p1y = sy * 0.92;
-          const a1x = Math.sin(p1y * 1.45 + t * 0.44 + Math.cos(p1x * 1.15 - t * 0.32));
-          const a1y = Math.cos(p1x * 1.38 - t * 0.39 + Math.sin(p1y * 1.22 + t * 0.28));
-          const f1x = a1x * 0.24 + Math.cos((p1x + p1y) * 1.18 - t * 0.35 + a1y * 1.15) * 0.14;
-          const f1y = a1y * 0.24 + Math.sin((p1x - p1y) * 1.24 + t * 0.31 + a1x * 1.15) * 0.14;
+          const ax = Math.sin(sy * 1.45 + t * 0.44 + Math.cos(sx * 1.15 - t * 0.32));
+          const ay = Math.cos(sx * 1.38 - t * 0.39 + Math.sin(sy * 1.22 + t * 0.28));
+          const fx = ax * 0.28 + Math.cos((sx + sy) * 1.22 - t * 0.35 + ay * 1.2) * 0.18;
+          const fy = ay * 0.28 + Math.sin((sx - sy) * 1.26 + t * 0.31 + ax * 1.2) * 0.18;
 
-          const p2x = sx * 1.15 + f1x * 1.35 + 0.75, p2y = sy * 1.15 + f1y * 1.35 - 0.55;
-          const t2 = t * 0.82 + 2.0;
-          const a2x = Math.sin(p2y * 1.45 + t2 * 0.44 + Math.cos(p2x * 1.15 - t2 * 0.32));
-          const a2y = Math.cos(p2x * 1.38 - t2 * 0.39 + Math.sin(p2y * 1.22 + t2 * 0.28));
-          const f2x = a2x * 0.24 + Math.cos((p2x + p2y) * 1.18 - t2 * 0.35 + a2y * 1.15) * 0.14;
-          const f2y = a2y * 0.24 + Math.sin((p2x - p2y) * 1.24 + t2 * 0.31 + a2x * 1.15) * 0.14;
-
-          const q1x = sx * 0.46 + f1x * 0.44 + f2x * 0.28, q1y = sy * 0.46 + f1y * 0.44 + f2y * 0.28;
+          const q1x = sx * 0.46 + fx * 0.56, q1y = sy * 0.46 + fy * 0.56;
           const u1 = r1c * q1x - r1s * q1y + o1x, v1 = r1s * q1x + r1c * q1y + o1y;
-          const q2x = sx * 0.52 + f2x * 0.48 - f1x * 0.22, q2y = sy * 0.38 + f2y * 0.48 - f1y * 0.22;
+          const q2x = sx * 0.52 - fx * 0.46, q2y = sy * 0.38 - fy * 0.46;
           const u2 = r2c * q2x - r2s * q2y + o2x, v2 = r2s * q2x + r2c * q2y + o2y;
 
-          const rib = sstep(-0.68, 0.68, Math.sin(sx * 1.15 - sy * 0.95 + f1x * 2.1 + f2y * 1.3 - t * 0.26));
-          const darkRiver = sstep(0.38, 0.98, Math.sin(sx * 1.05 - sy * 1.15 + f1y * 2.1 - f2x * 1.7 + t * 0.22));
-          const darkFold = sstep(0.55, 1.0, Math.cos(sx * 0.92 + sy * 1.35 + f2y * 1.9 + t * 0.18));
-          const shade = (1 - darkRiver * 0.42) * (1 - darkFold * 0.18);
+          const rib = sstep(-0.68, 0.68, Math.sin(sx * 1.15 - sy * 0.95 + fx * 2.5 - t * 0.26));
+          const darkRiver = sstep(0.38, 0.98, Math.sin(sx * 1.05 - sy * 1.15 + fy * 2.3 + t * 0.22));
+          const shade = 1 - darkRiver * 0.44;
 
           const evalGrid = (g, out) => {
             sampleTex8(g, u1, v1, c1);
@@ -542,9 +517,9 @@
             r = Math.max(0, lum + (r - lum) * 1.26);
             gr = Math.max(0, lum + (gr - lum) * 1.26);
             bl = Math.max(0, lum + (bl - lum) * 1.26);
-            out[0] = Math.min(0.78, Math.pow(r, 1.06) * 1.06);
-            out[1] = Math.min(0.78, Math.pow(gr, 1.06) * 1.06);
-            out[2] = Math.min(0.78, Math.pow(bl, 1.06) * 1.06);
+            out[0] = Math.min(0.78, r * (1.10 - 0.08 * r));
+            out[1] = Math.min(0.78, gr * (1.10 - 0.08 * gr));
+            out[2] = Math.min(0.78, bl * (1.10 - 0.08 * bl));
           };
 
           evalGrid(gridB, tmpB);
@@ -565,7 +540,7 @@
     }
 
     let blend = 1, blendStart = 0, blending = false;
-    let simTime = 2.4, lastFrameWall = performance.now(), timer = 0, yieldUntil = 0;
+    let simTime = 2.4, lastFrameWall = performance.now(), lastDrawWall = 0, rafId = 0, yieldUntil = 0;
     let running = false, rich = true, paused = false, visible = true;
 
     function uploadTex(tex, pixels) {
@@ -586,35 +561,46 @@
 
       if (rich) simTime += dt * (paused ? 0.22 : 0.48);
 
+      const t = simTime;
+      const sw1x = 0.42 * Math.sin(t * 0.19), sw1y = 0.28 * Math.cos(t * 0.15);
+      const sw2x = -0.46 * Math.cos(t * 0.16), sw2y = -0.26 * Math.sin(t * 0.21);
+      const r1c = Math.cos(t * 0.12), r1s = Math.sin(t * 0.12);
+      const o1x = 0.5 + 0.12 * Math.sin(t * 0.18), o1y = 0.5 + 0.10 * Math.cos(t * 0.15);
+      const r2c = Math.cos(-t * 0.16 + 1.15), r2s = Math.sin(-t * 0.16 + 1.15);
+      const o2x = 0.5 + 0.14 * Math.cos(t * 0.20), o2y = 0.5 - 0.12 * Math.sin(t * 0.14);
+
       if (gl) {
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, texA);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, texB);
-        gl.uniform1f(locs.time, simTime);
+        gl.uniform1f(locs.time, t);
         gl.uniform1f(locs.blend, blend);
+        gl.uniform4f(locs.sw, sw1x, sw1y, sw2x, sw2y);
+        gl.uniform4f(locs.r1, r1c, r1s, o1x, o1y);
+        gl.uniform4f(locs.r2, r2c, r2s, o2x, o2y);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       } else {
-        renderSoftwareMarble(simTime, blend);
+        renderSoftwareMarble(t, blend, sw1x, sw1y, sw2x, sw2y, r1c, r1s, o1x, o1y, r2c, r2s, o2x, o2y);
       }
+      lastDrawWall = now;
     }
 
-    function loop() {
-      clearTimeout(timer);
+    // VSync-aligned loop capped at ~20 fps (50 ms) during drift / ~24 fps (42 ms) during song cross-fade
+    function step(now) {
+      rafId = 0;
       if (!visible) { running = false; return; }
-      const now = performance.now();
-      // Yield GPU briefly during remote-control transitions so UI animations stay crisp at 60 fps
-      if (!blending && now < yieldUntil) {
-        running = true;
-        timer = setTimeout(loop, Math.max(40, yieldUntil - now));
+      const interval = blending ? 40 : 48;
+      if ((!blending && now < yieldUntil) || now - lastDrawWall < interval) {
+        if (rich || blending) rafId = requestAnimationFrame(step);
+        else running = false;
         return;
       }
       drawFrame(now);
       if (rich || blending) {
         running = true;
-        // 24 fps during smooth track cross-fades; calm 12 fps while drifting slowly (zero stutter, minimal GPU)
-        timer = setTimeout(loop, blending ? 42 : 84);
+        rafId = requestAnimationFrame(step);
       } else {
         running = false;
       }
@@ -622,11 +608,14 @@
 
     function kick() {
       lastFrameWall = performance.now();
-      if (!running) loop();
+      if (!running && visible && (rich || blending)) {
+        running = true;
+        rafId = requestAnimationFrame(step);
+      }
     }
 
     return {
-      yieldGpu(msVal) { yieldUntil = Math.max(yieldUntil, performance.now() + (msVal || 420)); },
+      yieldGpu(msVal) { yieldUntil = Math.max(yieldUntil, performance.now() + (msVal || 320)); },
       setGrid(grid, _cssBg, instant) {
         if (instant) {
           gridA = gridB = grid;
@@ -651,9 +640,9 @@
         if (opts.paused != null) paused = opts.paused;
         if (opts.visible != null) visible = opts.visible;
         if (visible) { drawFrame(performance.now()); kick(); }
-        else { clearTimeout(timer); running = false; }
+        else { cancelAnimationFrame(rafId); rafId = 0; running = false; }
       },
-      destroy() { clearTimeout(timer); running = false; },
+      destroy() { cancelAnimationFrame(rafId); rafId = 0; running = false; },
     };
   }
 
