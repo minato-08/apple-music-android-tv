@@ -360,27 +360,28 @@
     void main() {
       vec2 p = (v_uv - 0.5) * vec2(1.777, 1.0);
 
-      vec2 sp = swirlFast(p, u_sw.xy, 1.15, 0.85);
-      sp = swirlFast(sp, u_sw.zw, -1.05, 0.92);
+      // Broad, gentle 2-vortex liquid drift (large organic folds, never busy or streaky)
+      vec2 sp = swirlFast(p, u_sw.xy, 0.85, 0.55);
+      sp = swirlFast(sp, u_sw.zw, -0.78, 0.60);
 
       vec2 a = vec2(
-        sin(sp.y * 1.45 + u_p1.x + cos(sp.x * 1.15 - u_p1.y)),
-        cos(sp.x * 1.38 - u_p1.z + sin(sp.y * 1.22 + u_p1.w))
+        sin(sp.y * 0.95 + u_p1.x + cos(sp.x * 0.78 - u_p1.y)),
+        cos(sp.x * 0.92 - u_p1.z + sin(sp.y * 0.82 + u_p1.w))
       );
-      vec2 f = a * 0.28 + vec2(
-        cos((sp.x + sp.y) * 1.22 - u_p2.x + a.y * 1.2),
-        sin((sp.x - sp.y) * 1.26 + u_p2.y + a.x * 1.2)
-      ) * 0.18;
+      vec2 f = a * 0.24 + vec2(
+        cos((sp.x + sp.y) * 0.80 - u_p2.x + a.y * 0.95),
+        sin((sp.x - sp.y) * 0.84 + u_p2.y + a.x * 0.95)
+      ) * 0.12;
 
-      vec2 q1 = sp * 0.46 + f * 0.56;
+      vec2 q1 = sp * 0.30 + f * 0.34;
       vec2 uv1 = vec2(u_r1.x * q1.x - u_r1.y * q1.y, u_r1.y * q1.x + u_r1.x * q1.y) + u_r1.zw;
 
-      vec2 q2 = sp * vec2(0.52, 0.38) - f * 0.46;
+      vec2 q2 = sp * vec2(0.34, 0.26) - f * 0.30;
       vec2 uv2 = vec2(u_r2.x * q2.x - u_r2.y * q2.y, u_r2.y * q2.x + u_r2.x * q2.y) + u_r2.zw;
 
-      float rib = smoothstep(-0.46, 0.46, sin(sp.x * 1.15 - sp.y * 0.95 + f.x * 2.5 - u_p2.z));
-      float darkRiver = smoothstep(0.32, 0.96, sin(sp.x * 1.05 - sp.y * 1.15 + f.y * 2.3 + u_p2.w));
-      float shade = 1.0 - darkRiver * 0.44;
+      float rib = smoothstep(-0.88, 0.88, sin(sp.x * 0.78 - sp.y * 0.68 + f.x * 1.5 - u_p2.z));
+      float darkRiver = smoothstep(0.10, 1.0, sin(sp.x * 0.72 - sp.y * 0.78 + f.y * 1.4 + u_p2.w));
+      float shade = 1.0 - darkRiver * 0.34;
 
       vec3 col = sampleMarble(u_texB, uv1, uv2, rib, shade);
       if (u_blend < 0.999) {
@@ -494,28 +495,28 @@
         for (let px = 0; px < W; px++) {
           let sx = (px / (W - 1) - 0.5) * 1.777, sy = y0;
           let dx = sx - sw1x, dy = sy - sw1y;
-          let ang = 1.15 / (1 + (dx * dx + dy * dy) * 0.85);
+          let ang = 0.85 / (1 + (dx * dx + dy * dy) * 0.55);
           let cs = Math.cos(ang), sn = Math.sin(ang);
           sx = sw1x + cs * dx - sn * dy; sy = sw1y + sn * dx + cs * dy;
 
           dx = sx - sw2x; dy = sy - sw2y;
-          ang = -1.05 / (1 + (dx * dx + dy * dy) * 0.92);
+          ang = -0.78 / (1 + (dx * dx + dy * dy) * 0.60);
           cs = Math.cos(ang); sn = Math.sin(ang);
           sx = sw2x + cs * dx - sn * dy; sy = sw2y + sn * dx + cs * dy;
 
-          const ax = Math.sin(sy * 1.45 + p1x + Math.cos(sx * 1.15 - p1y));
-          const ay = Math.cos(sx * 1.38 - p1z + Math.sin(sy * 1.22 + p1w));
-          const fx = ax * 0.28 + Math.cos((sx + sy) * 1.22 - p2x + ay * 1.2) * 0.18;
-          const fy = ay * 0.28 + Math.sin((sx - sy) * 1.26 + p2y + ax * 1.2) * 0.18;
+          const ax = Math.sin(sy * 0.95 + p1x + Math.cos(sx * 0.78 - p1y));
+          const ay = Math.cos(sx * 0.92 - p1z + Math.sin(sy * 0.82 + p1w));
+          const fx = ax * 0.24 + Math.cos((sx + sy) * 0.80 - p2x + ay * 0.95) * 0.12;
+          const fy = ay * 0.24 + Math.sin((sx - sy) * 0.84 + p2y + ax * 0.95) * 0.12;
 
-          const q1x = sx * 0.46 + fx * 0.56, q1y = sy * 0.46 + fy * 0.56;
+          const q1x = sx * 0.30 + fx * 0.34, q1y = sy * 0.30 + fy * 0.34;
           const u1 = r1c * q1x - r1s * q1y + o1x, v1 = r1s * q1x + r1c * q1y + o1y;
-          const q2x = sx * 0.52 - fx * 0.46, q2y = sy * 0.38 - fy * 0.46;
+          const q2x = sx * 0.34 - fx * 0.30, q2y = sy * 0.26 - fy * 0.30;
           const u2 = r2c * q2x - r2s * q2y + o2x, v2 = r2s * q2x + r2c * q2y + o2y;
 
-          const rib = sstep(-0.46, 0.46, Math.sin(sx * 1.15 - sy * 0.95 + fx * 2.5 - p2z));
-          const darkRiver = sstep(0.32, 0.96, Math.sin(sx * 1.05 - sy * 1.15 + fy * 2.3 + p2w));
-          const shade = 1 - darkRiver * 0.44;
+          const rib = sstep(-0.88, 0.88, Math.sin(sx * 0.78 - sy * 0.68 + fx * 1.5 - p2z));
+          const darkRiver = sstep(0.10, 1.0, Math.sin(sx * 0.72 - sy * 0.78 + fy * 1.4 + p2w));
+          const shade = 1 - darkRiver * 0.34;
 
           const evalGrid = (g, out) => {
             sampleTex8(g, u1, v1, c1);
@@ -1202,7 +1203,24 @@
           tuned[o + 3] = 255;
         }
       }
-      return tuned;
+      // 1 gentle smoothing pass blends adjacent cluster cells softly (safe since complementary clusters are already calmed)
+      const soft = new Uint8Array(8 * 8 * 4);
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          let sr = 0, sg = 0, sb = 0, sw = 0;
+          const add = (nx, ny, w) => {
+            const cx = clamp(nx, 0, 7), cy = clamp(ny, 0, 7), idx = (cy * 8 + cx) * 4;
+            sr += tuned[idx] * w; sg += tuned[idx + 1] * w; sb += tuned[idx + 2] * w; sw += w;
+          };
+          add(x, y, 4); add(x - 1, y, 1); add(x + 1, y, 1); add(x, y - 1, 1); add(x, y + 1, 1);
+          const o = (y * 8 + x) * 4;
+          soft[o] = Math.round(sr / sw);
+          soft[o + 1] = Math.round(sg / sw);
+          soft[o + 2] = Math.round(sb / sw);
+          soft[o + 3] = 255;
+        }
+      }
+      return soft;
     }
 
     function gridFromApi(art) {
