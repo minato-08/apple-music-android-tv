@@ -25,10 +25,10 @@
 
 Built on top of upstream [megarohas/apple-music-android-tv](https://github.com/megarohas/apple-music-android-tv) (`v1.0.9`), this fork redesigns the **Now Playing** experience to closely mirror Apple Music’s native full-screen player while staying smooth on low-power Android TV boxes:
 
-- **Ultra-lightweight liquid-marble fluid backdrop** — extracts an 8×8 tone-tuned color grid from the album artwork and renders a slow, swirling 2-vortex liquid-marble shader (`48×27` WebGL / `32×18` 2D Canvas fallback, hardware-upscaled, vignette baked in) with smooth cross-fades between tracks. Uses an adaptive timer loop (~15 fps playing / ~9 fps paused, avoiding `page.js`’s `requestAnimationFrame` hook overhead) and 64-bit JS phase wrapping so playback stays smooth for hours even on Mali FP16 GPUs.
+- **Ultra-lightweight liquid-marble fluid backdrop** — extracts true dominant colors via K-means clustering from the album artwork (preventing fake green blending on complementary covers) and renders a calm, swirling 2-vortex liquid-marble shader (`48×27` WebGL / `32×18` 2D Canvas fallback, hardware-upscaled, perceptual luminance cap & baked-in vignette so lyrics always stay legible). Uses an adaptive timer loop (~15 fps playing / ~9 fps paused, avoiding `page.js`’s `requestAnimationFrame` hook overhead) and 64-bit JS phase wrapping so playback stays smooth for hours even on Mali FP16 GPUs.
 - **Native full-screen layout & GPU transitions** — large square cover that springs down gently when paused, left-aligned `Title` and `Artist — Album` with ★ / ••• actions, knobbed white scrubber with elapsed and remaining (`-M:SS`) times, single-row transport (`Shuffle · Prev · Play/Pause · Next · Repeat`), and bottom-right Lyrics / Up Next toggles. Smoothly transitions via GPU `transform` between centered, 2-column, and idle views.
 - **Dedicated Up Next (Queue) panel** — toggleable queue panel with artwork thumbnails; press **→** to browse upcoming tracks and **OK** to jump straight to any song.
-- **Improved synced lyrics** — natural Japanese/CJK line wrapping and syllable highlighting, subtle interlude dots (`• • •`), and unified motion across screens, menus, and toasts.
+- **Improved Japanese typography & synced lyrics** — bundles **IBM Plex Sans JP** (Medium & Bold, SIL OFL 1.1, scoped via `unicode-range` so non-Japanese screens incur zero load) with proportional Japanese kerning (`font-feature-settings: "palt"`), explicit `lang` attribute to prevent CJK glyph mix-ups, natural Japanese/CJK line wrapping, and subtle interlude dots (`• • •`).
 - **3-level visual effects setting** — **Settings → Now Playing visuals**: *Balanced (animated background)* (default, smooth on low-end boxes), *Full (animated background & lyric blur)*, or *Lightweight (static background)*.
 - **Consistent signing & CI releases** — built automatically via GitHub Actions with a persistent signing key so future fork releases install right over the existing app without signing in again.
 
@@ -286,6 +286,7 @@ node tools/cdp.mjs shot screen.png             # or inspect in chrome://inspect
 - [**megarohas/apple-music-android-tv**](https://github.com/megarohas/apple-music-android-tv) — the upstream AMTV project that this fork is built on.
 - [**JObersi10/apple-music-tv**](https://github.com/JObersi10/apple-music-tv) — a native Android TV Apple Music client whose research on Apple's web API and TV UX ideas helped upstream AMTV.
 - [**Material Icons**](https://github.com/google/material-design-icons) (Apache License 2.0) — the base of AMTV's icon set. See [NOTICE](NOTICE).
+- [**IBM Plex Sans JP**](https://github.com/IBM/plex) (SIL Open Font License 1.1) — bundled Japanese UI & lyrics font (`assets/fonts/`). See [NOTICE](NOTICE) and [OFL-IBM-Plex.txt](assets/fonts/OFL-IBM-Plex.txt).
 - **Apple MusicKit on the Web** — Apple's player and API that AMTV talks to.
 
 ## Legal

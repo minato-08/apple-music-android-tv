@@ -228,9 +228,14 @@
   hostCss.id = 'amtv-host-css';
   // Apple's own interface stays loaded (it owns the player) but is never laid out or painted.
   // A build may ship a font in the APK (brand.font; MainActivity serves /amtv/…): no network, first frame.
+  // Bundled Japanese font (IBM Plex Sans JP, SIL OFL 1.1) is scoped via unicode-range so non-JP screens pay zero load cost.
   const brandFont = (window.__amtvBrand || {}).font;
+  const jpRange = 'U+3000-30FF,U+31F0-31FF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FF00-FFEF,U+2014-2026';
+  const jpFontCss = '@font-face{font-family:"IBM Plex Sans JP";src:url(/amtv/IBMPlexSansJP-Medium.woff2) format("woff2");font-weight:100 599;font-display:swap;unicode-range:' + jpRange + '}'
+    + '@font-face{font-family:"IBM Plex Sans JP";src:url(/amtv/IBMPlexSansJP-Bold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:' + jpRange + '}';
   hostCss.textContent = (brandFont ? '@font-face{font-family:"AMTV Brand";src:url(/amtv/' + brandFont
       + ') format("woff2");font-weight:1 1000;font-display:block}' : '')
+    + jpFontCss
     + '#amtv-tv{position:fixed;inset:0;z-index:2147483646;background:#000;contain:strict;display:none}';
   // TV mode on/off is this sheet's media switch, not a class on <html>: the site rewrites <html>'s
   // classes while it starts, which wiped ours and showed its own (signed-out looking) page for a moment.
@@ -245,7 +250,7 @@
   document.head.append(hostCss, modeCss);
   const tvMode = (on) => { modeCss.media = on ? 'all' : 'not all'; };
 
-  const host = h('div', { id: 'amtv-tv' });
+  const host = h('div', { id: 'amtv-tv', lang: lang === 'zh' ? 'zh-Hans' : lang });
   const root = host.attachShadow({ mode: 'open' });
   document.body.append(host);
   T.root = root;
@@ -299,7 +304,8 @@
   T.css(`
 :host { all: initial; --ease: cubic-bezier(.22, 1, .36, 1); --spring: cubic-bezier(.34, 1.32, .64, 1); }
 * { box-sizing: border-box; }
-:host, .stage { font-family: "AMTV Brand", Roboto, "Noto Sans", system-ui, sans-serif; color: #f2f2f5; -webkit-font-smoothing: antialiased; }
+:host, .stage { font-family: "AMTV Brand", Roboto, "IBM Plex Sans JP", "Noto Sans JP", "Noto Sans", system-ui, sans-serif;
+  font-feature-settings: "palt" 1; color: #f2f2f5; -webkit-font-smoothing: antialiased; }
 .ic { display: inline-flex; width: 1em; height: 1em; flex: none; align-items: center; justify-content: center; }
 .ic svg { width: 100%; height: 100%; fill: currentColor; }
 .ic.flip svg { transform: scaleX(-1); }

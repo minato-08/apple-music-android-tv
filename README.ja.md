@@ -25,10 +25,10 @@
 
 上流の [megarohas/apple-music-android-tv](https://github.com/megarohas/apple-music-android-tv)（`v1.0.9`）をもとに、低スペックな Android TV でも軽快に動く設計を守りつつ、**再生画面と全体のモーションを Apple Music 本家風に刷新**しています：
 
-- **超軽量な液面マーブル流体背景** — アートワークから 8×8 のトーン調整済みカラーグリッドを抽出し、2つの渦とドメインワーピングで液面のマーブル模様をゆっくり描画（`48×27` WebGL / `32×18` 2D Canvas フォールバック、ビネットをシェーダーに統合し GPU ハードウェア拡大）。再生中 ~15fps・一時停止中 ~9fps の適応タイマー駆動で `page.js` の `requestAnimationFrame` フック負荷を回避し、さらに位相を JS（64-bit）側で `[0, 2π)` に折り返して渡すことで、Mali 系 GPU（FP16）で長時間再生してもカクつきません。
+- **超軽量な液面マーブル流体背景** — アートワークから K-means クラスタリングで実在する代表色を抽出し（補色ジャケットでの偽色混色を防止）、知覚輝度キャップとシェーダー統合ビネットで落ち着いた深みを保ちながら 2 渦ドメインワーピングを描画（`48×27` WebGL / `32×18` 2D Canvas フォールバック、GPU ハードウェア拡大）。再生中 ~15fps・一時停止中 ~9fps の適応タイマー駆動と JS（64-bit）側の位相折り返しにより、Mali 系 GPU（FP16）で長時間再生してもカクつきません。
 - **本家フルスクリーン準拠のレイアウト＆GPU トランジション** — 一時停止でキュッと縮小する大きな正方形アートワーク、左揃えの「曲名 / アーティスト — アルバム名」と ★ / ••• ボタン、丸ノブ付きの白いシークバー（経過時間 / 残り時間 `-M:SS`）、1行トランスポート（シャッフル・前へ・再生/一時停止・次へ・リピート）、右下角の歌詞・次に再生ボタン。中央・2カラム・アイドル状態の間を単一の GPU `transform` で滑らかに遷移します。
 - **独立した「次に再生（キュー）」パネル** — サムネイル付きの曲リストを表示し、リモコンの **→** で曲を選んで **OK** で即ジャンプ再生できます。
-- **日本語同期歌詞の改善** — 日本語（CJK）の自然な折り返しと音節ハイライト、間奏ドット（`• • •`）、および画面・メニュー・トースト全体の統一されたモーションを実装しました。
+- **日本語フォント同梱 & 同期歌詞の改善** — ヒラギノ角ゴ風のシャープな字面に近い **IBM Plex Sans JP**（Medium / Bold、SIL OFL 1.1）を APK に同梱し、`unicode-range` による日本語帯域限定ロード・詰め組み（`palt`）・`lang` 属性明示（中華フォント混入防止）・日本語の自然な折り返しと間奏ドット（`• • •`）を実装しました。
 - **3 段階のエフェクト設定** — 「設定 → 再生画面のエフェクト」から **バランス（動く背景・軽快）**（初期設定）／ **フル（動く背景・歌詞ぼかし）** ／ **軽量（静止背景・最軽量）** を選べます。
 - **固定署名鍵による継続アップデート対応** — GitHub Actions で同じ署名鍵を使って自動ビルド・リリースしているため、このフォーク版同士のアップデートは Apple ID の再ログインなしで上書き更新できます。
 
@@ -288,6 +288,7 @@ node tools/cdp.mjs shot screen.png             # または chrome://inspect で�
 - [**megarohas/apple-music-android-tv**](https://github.com/megarohas/apple-music-android-tv) — このフォークのベースとなっている上流の AMTV プロジェクトです。
 - [**JObersi10/apple-music-tv**](https://github.com/JObersi10/apple-music-tv) — 上流 AMTV の開発にあたり Apple の Web API 調査やテレビ向け UX の参考とされたプロジェクトです。
 - [**Material Icons**](https://github.com/google/material-design-icons)（Apache License 2.0）— AMTV のアイコンセットのベースです。[NOTICE](NOTICE) を参照してください。
+- [**IBM Plex Sans JP**](https://github.com/IBM/plex)（SIL Open Font License 1.1）— 日本語 UI・歌詞用に同梱しているフォント（`assets/fonts/`）です。[NOTICE](NOTICE) と [OFL-IBM-Plex.txt](assets/fonts/OFL-IBM-Plex.txt) を参照してください。
 - **Apple MusicKit on the Web** — AMTV が通信する Apple のプレーヤーと API。
 
 ## 法的事項

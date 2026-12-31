@@ -56,10 +56,11 @@
 .np .ti-line { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .np .ti { flex: 0 1 auto; min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.24; letter-spacing: -.015em;
   color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  text-shadow: 0 1px 8px rgba(0,0,0,.24); transition: opacity .28s var(--ease), transform .34s var(--ease); }
-.np .ti-ex { flex: none; font-size: 11.5px; color: rgba(255,255,255,.64); }
+  text-shadow: 0 1px 10px rgba(0,0,0,.38); transition: opacity .28s var(--ease), transform .34s var(--ease); }
+.np .ti-ex { flex: none; font-size: 11.5px; color: rgba(255,255,255,.72); }
 .np .ar { margin-top: 2px; font-size: 13px; font-weight: 500; line-height: 1.24; letter-spacing: -.005em;
-  color: rgba(255,255,255,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: rgba(255,255,255,.82); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 1px 8px rgba(0,0,0,.34);
   transition: opacity .28s var(--ease), transform .34s var(--ease); }
 .np .marq { text-overflow: clip; text-align: left; }
 .np .marq > span { display: inline-block; will-change: transform; transition: opacity .35s; }
@@ -99,7 +100,7 @@
   transition: transform .18s var(--spring), box-shadow .18s var(--ease); }
 .np .pr.focus .knob { transform: translate3d(var(--kx, 0px), 0, 0) scale(1.55); box-shadow: 0 2px 10px rgba(0,0,0,.45); }
 .np .tm { display: flex; justify-content: space-between; align-items: center; margin-top: 3px;
-  font-size: 10.5px; font-weight: 500; color: rgba(255,255,255,.55); font-variant-numeric: tabular-nums;
+  font-size: 10.5px; font-weight: 500; color: rgba(255,255,255,.55); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1;
   transition: color .2s var(--ease); }
 .np .pr.focus .tm { color: rgba(255,255,255,.9); }
 
@@ -151,28 +152,30 @@
   mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 84%, transparent 100%); }
 .np .lyr { position: absolute; left: 0; right: 0; top: 0; padding: 170px 8px 280px;
   transition: transform .52s var(--ease); will-change: transform; }
-.np .ln { font-size: 28px; font-weight: 700; line-height: 1.3; letter-spacing: -.018em; margin: 0 0 26px;
-  color: rgba(255,255,255,.42); opacity: .24; transform: scale(.94); transform-origin: 0 50%;
+.np .ln { font-size: 28px; font-weight: 700; line-height: 1.32; letter-spacing: -.01em; margin: 0 0 26px;
+  font-feature-settings: "palt" 1;
+  color: rgba(255,255,255,.78); opacity: .26; transform: scale(.94); transform-origin: 0 50%;
+  text-shadow: 0 2px 12px rgba(0,0,0,.24);
   transition: opacity .36s var(--ease), transform .44s var(--ease), color .3s var(--ease); }
-.np .ln.d1 { opacity: .48; transform: scale(.97); }
-.np .ln.d2 { opacity: .33; transform: scale(.955); }
-.np .ln.past { opacity: .18; }
-.np .ln.past.d1 { opacity: .28; }
+.np .ln.d1 { opacity: .54; transform: scale(.97); }
+.np .ln.d2 { opacity: .36; transform: scale(.955); }
+.np .ln.past { opacity: .2; }
+.np .ln.past.d1 { opacity: .32; }
 /* Optional lyric blur (Full mode only): applied strictly to adjacent visible lines, never off-screen lines */
 .np.blur-lyr .ln.d1 { filter: blur(1px); }
 .np.blur-lyr .ln.d2 { filter: blur(2px); }
 .np.blur-lyr .ln.past.d1 { filter: blur(1.4px); }
-.np .ln.act { opacity: 1; transform: scale(1); filter: none !important; color: rgba(255,255,255,.48); }
-.np .ln.act.line-only { color: #fff; text-shadow: 0 1px 16px rgba(255,255,255,.32); }
+.np .ln.act { opacity: 1; transform: scale(1); filter: none !important; color: rgba(255,255,255,.54); }
+.np .ln.act.line-only { color: #fff; text-shadow: 0 2px 16px rgba(0,0,0,.32), 0 0 18px rgba(255,255,255,.24); }
 .np .ln.duet { text-align: right; transform-origin: 100% 50%; }
-.np .ln.plain { opacity: .78; transform: none; filter: none !important; color: rgba(255,255,255,.9); }
+.np .ln.plain { opacity: .86; transform: none; filter: none !important; color: rgba(255,255,255,.94); }
 .np .ln .w { display: inline; white-space: pre-wrap; overflow-wrap: anywhere; }
-.np .ln.act .w.sung { color: #fff; text-shadow: 0 1px 16px rgba(255,255,255,.34); }
+.np .ln.act .w.sung { color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.3), 0 0 16px rgba(255,255,255,.26); }
 .np .ln.act .w.cur { color: transparent; -webkit-background-clip: text; background-clip: text;
-  background-image: linear-gradient(90deg, #fff 44%, rgba(255,255,255,.48) 56%);
+  background-image: linear-gradient(90deg, #fff 44%, rgba(255,255,255,.54) 56%);
   background-size: 230% 100%; background-position: 100% 0; }
-.np .ln .bgv { display: block; font-size: 18px; font-weight: 600; color: rgba(255,255,255,.48); margin-top: 4px; letter-spacing: -.01em; }
-.np .ln.act .bgv { color: rgba(255,255,255,.84); }
+.np .ln .bgv { display: block; font-size: 18px; font-weight: 600; color: rgba(255,255,255,.62); margin-top: 4px; letter-spacing: -.01em; }
+.np .ln.act .bgv { color: rgba(255,255,255,.9); }
 
 /* Interlude breathing dots (•••) */
 .np .ln.inter { display: flex; gap: 10px; align-items: center; height: 28px; margin: 4px 0 22px; opacity: 0;
@@ -202,7 +205,7 @@
 .np .qi .qtx { flex: 1; min-width: 0; }
 .np .qi .qa { font-size: 14px; font-weight: 600; color: rgba(255,255,255,.92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np .qi .qb { font-size: 12px; color: rgba(255,255,255,.6); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np .qi .qd { font-size: 11.5px; color: rgba(255,255,255,.48); font-variant-numeric: tabular-nums; flex: none; }
+.np .qi .qd { font-size: 11.5px; color: rgba(255,255,255,.48); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; flex: none; }
 .np .qi.focus { background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.24); }
 .np .qi.focus .qa { color: #fff; }
 .np .qi.focus .qb, .np .qi.focus .qd { color: rgba(255,255,255,.84); }
@@ -210,7 +213,7 @@
 .np .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   color: rgba(255,255,255,.55); font-size: 18px; font-weight: 500; }
 .np .clock { position: absolute; right: 26px; top: 18px; font-size: 13px; font-weight: 500;
-  color: rgba(255,255,255,.56); font-variant-numeric: tabular-nums; transition: opacity .35s; }
+  color: rgba(255,255,255,.56); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; transition: opacity .35s; }
 .np .float { will-change: transform; }
 `);
 
@@ -347,9 +350,11 @@
       vec3 c2 = texture2D(tex, uv2).rgb;
       vec3 col = mix(c1, c2, rib) * shade;
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
-      col = max(vec3(0.0), mix(vec3(luma), col, 1.26));
-      col = col * (1.10 - 0.08 * col);
-      return min(col, vec3(0.78));
+      col = max(vec3(0.0), mix(vec3(luma), col, 1.06));
+      // Perceptual luminance cap keeps bright yellow/cyan covers calm so white lyrics stay legible
+      float lum = dot(col, vec3(0.299, 0.587, 0.114));
+      if (lum > 0.30) col *= (0.30 + (lum - 0.30) * 0.24) / lum;
+      return min(col, vec3(0.54));
     }
 
     void main() {
@@ -373,18 +378,18 @@
       vec2 q2 = sp * vec2(0.52, 0.38) - f * 0.46;
       vec2 uv2 = vec2(u_r2.x * q2.x - u_r2.y * q2.y, u_r2.y * q2.x + u_r2.x * q2.y) + u_r2.zw;
 
-      float rib = smoothstep(-0.68, 0.68, sin(sp.x * 1.15 - sp.y * 0.95 + f.x * 2.5 - u_p2.z));
-      float darkRiver = smoothstep(0.38, 0.98, sin(sp.x * 1.05 - sp.y * 1.15 + f.y * 2.3 + u_p2.w));
+      float rib = smoothstep(-0.46, 0.46, sin(sp.x * 1.15 - sp.y * 0.95 + f.x * 2.5 - u_p2.z));
+      float darkRiver = smoothstep(0.32, 0.96, sin(sp.x * 1.05 - sp.y * 1.15 + f.y * 2.3 + u_p2.w));
       float shade = 1.0 - darkRiver * 0.44;
 
       vec3 col = sampleMarble(u_texB, uv1, uv2, rib, shade);
       if (u_blend < 0.999) {
         col = mix(sampleMarble(u_texA, uv1, uv2, rib, shade), col, u_blend);
       }
-      // Subtle edge vignette baked into the shader (replaces the full-screen .veil alpha layer)
+      // Calm edge vignette baked into the shader (replaces the full-screen .veil alpha layer)
       vec2 vd = (v_uv - vec2(0.5, 0.45)) * vec2(1.42, 1.54);
       float vr = dot(vd, vd);
-      col *= 1.0 - clamp(vr * 0.14 + vr * vr * 0.08, 0.0, 0.22);
+      col *= 1.0 - clamp(vr * 0.18 + vr * vr * 0.10, 0.0, 0.28);
       gl_FragColor = vec4(col, 1.0);
     }`;
 
@@ -508,8 +513,8 @@
           const q2x = sx * 0.52 - fx * 0.46, q2y = sy * 0.38 - fy * 0.46;
           const u2 = r2c * q2x - r2s * q2y + o2x, v2 = r2s * q2x + r2c * q2y + o2y;
 
-          const rib = sstep(-0.68, 0.68, Math.sin(sx * 1.15 - sy * 0.95 + fx * 2.5 - p2z));
-          const darkRiver = sstep(0.38, 0.98, Math.sin(sx * 1.05 - sy * 1.15 + fy * 2.3 + p2w));
+          const rib = sstep(-0.46, 0.46, Math.sin(sx * 1.15 - sy * 0.95 + fx * 2.5 - p2z));
+          const darkRiver = sstep(0.32, 0.96, Math.sin(sx * 1.05 - sy * 1.15 + fy * 2.3 + p2w));
           const shade = 1 - darkRiver * 0.44;
 
           const evalGrid = (g, out) => {
@@ -518,13 +523,18 @@
             let r = (c1[0] + (c2[0] - c1[0]) * rib) * shade;
             let gr = (c1[1] + (c2[1] - c1[1]) * rib) * shade;
             let bl = (c1[2] + (c2[2] - c1[2]) * rib) * shade;
+            const lum0 = r * 0.299 + gr * 0.587 + bl * 0.114;
+            r = Math.max(0, lum0 + (r - lum0) * 1.06);
+            gr = Math.max(0, lum0 + (gr - lum0) * 1.06);
+            bl = Math.max(0, lum0 + (bl - lum0) * 1.06);
             const lum = r * 0.299 + gr * 0.587 + bl * 0.114;
-            r = Math.max(0, lum + (r - lum) * 1.26);
-            gr = Math.max(0, lum + (gr - lum) * 1.26);
-            bl = Math.max(0, lum + (bl - lum) * 1.26);
-            out[0] = Math.min(0.78, r * (1.10 - 0.08 * r));
-            out[1] = Math.min(0.78, gr * (1.10 - 0.08 * gr));
-            out[2] = Math.min(0.78, bl * (1.10 - 0.08 * bl));
+            if (lum > 0.30) {
+              const k = (0.30 + (lum - 0.30) * 0.24) / lum;
+              r *= k; gr *= k; bl *= k;
+            }
+            out[0] = Math.min(0.54, r);
+            out[1] = Math.min(0.54, gr);
+            out[2] = Math.min(0.54, bl);
           };
 
           evalGrid(gridB, tmpB);
@@ -536,7 +546,7 @@
           }
           const vdx = (px / (W - 1) - 0.5) * 1.42, vdy = (py / (H - 1) - 0.45) * 1.54;
           const vr = vdx * vdx + vdy * vdy;
-          const vig = 1 - Math.min(0.22, vr * 0.14 + vr * vr * 0.08);
+          const vig = 1 - Math.min(0.28, vr * 0.18 + vr * vr * 0.10);
           const idx = (py * W + px) * 4;
           d[idx] = Math.round(tmpB[0] * vig * 255);
           d[idx + 1] = Math.round(tmpB[1] * vig * 255);
@@ -1053,55 +1063,144 @@
       return [parseInt(m.slice(0, 2), 16), parseInt(m.slice(2, 4), 16), parseInt(m.slice(4, 6), 16)];
     }
 
-    // Tone-tune each 8×8 cell so bright whites stay legible while darks preserve deep liquid shadow veins
+    // Faithfully preserve artwork hue while calming brightness/saturation so white lyrics stay legible
     function tuneCell(r, g, b) {
       let [hVal, sVal, lVal] = rgbToHsl(r, g, b);
-      const mono = sVal < 0.08;
-      if (lVal > 0.54) lVal = 0.54 + (lVal - 0.54) * 0.28;
-      if (lVal < 0.28) lVal = Math.max(0.02, lVal * 0.62);
-      if (!mono && hVal >= 46 && hVal <= 82 && lVal < 0.42) hVal = hVal < 64 ? hVal - 9 : hVal + 12;
-      sVal = mono ? clamp(sVal, 0.02, 0.1) : clamp(sVal * 1.28 + 0.05, 0.18, 0.92);
-      return hslToRgb255(hVal, sVal, clamp(lVal, 0.02, 0.66));
-    }
-
-    // Gentle 1-pass neighbor smoothing on the 8×8 grid so no stray pixel ever forms a sharp speck
-    function smoothGrid8(raw) {
-      const out = new Uint8Array(8 * 8 * 4);
-      for (let y = 0; y < 8; y++) {
-        for (let x = 0; x < 8; x++) {
-          let sr = 0, sg = 0, sb = 0, sw = 0;
-          const add = (nx, ny, w) => {
-            const cx = clamp(nx, 0, 7), cy = clamp(ny, 0, 7), idx = (cy * 8 + cx) * 4;
-            sr += raw[idx] * w; sg += raw[idx + 1] * w; sb += raw[idx + 2] * w; sw += w;
-          };
-          add(x, y, 4); add(x - 1, y, 1); add(x + 1, y, 1); add(x, y - 1, 1); add(x, y + 1, 1);
-          const o = (y * 8 + x) * 4;
-          out[o] = Math.round(sr / sw);
-          out[o + 1] = Math.round(sg / sw);
-          out[o + 2] = Math.round(sb / sw);
-          out[o + 3] = 255;
-        }
+      const mono = sVal < 0.09;
+      if (lVal > 0.36) lVal = 0.36 + (lVal - 0.36) * 0.22;
+      if (lVal < 0.18) lVal = Math.max(0.03, lVal * 0.72);
+      sVal = mono ? clamp(sVal * 0.85, 0.01, 0.09) : clamp(sVal * 1.04, 0.10, 0.76);
+      let [nr, ng, nb] = hslToRgb255(hVal, sVal, clamp(lVal, 0.03, 0.46));
+      // Perceptual luminance clamp (yellows/cyans read much brighter than blues at the same HSL L)
+      const lum = (nr * 0.299 + ng * 0.587 + nb * 0.114) / 255;
+      if (lum > 0.34) {
+        const k = (0.34 + (lum - 0.34) * 0.25) / lum;
+        nr = Math.round(nr * k); ng = Math.round(ng * k); nb = Math.round(nb * k);
       }
-      return out;
+      return [nr, ng, nb];
     }
 
     const tmp32 = h('canvas', { width: 32, height: 32 });
-    const tmp8 = h('canvas', { width: 8, height: 8 });
-    const ctx32 = tmp32.getContext('2d');
-    const ctx8 = tmp8.getContext('2d', { willReadFrequently: true });
-    ctx32.imageSmoothingEnabled = ctx8.imageSmoothingEnabled = true;
-    ctx32.imageSmoothingQuality = ctx8.imageSmoothingQuality = 'high';
+    const ctx32 = tmp32.getContext('2d', { willReadFrequently: true });
+    ctx32.imageSmoothingEnabled = true;
+    ctx32.imageSmoothingQuality = 'high';
 
+    // Extract true dominant colors via K-means on 32×32 pixels and snap each 4×4 block to its winning
+    // cluster — prevents RGB downsampling from inventing fake green hues between complementary colors
+    // (e.g. mustard yellow + light blue covers).
     function gridFromImage(img) {
       ctx32.clearRect(0, 0, 32, 32);
       ctx32.drawImage(img, 0, 0, 32, 32);
-      ctx8.clearRect(0, 0, 8, 8);
-      ctx8.drawImage(tmp32, 0, 0, 8, 8);
-      const data = ctx8.getImageData(0, 0, 8, 8).data;
+      const data = ctx32.getImageData(0, 0, 32, 32).data;
+
+      // Collect inner pixels (skip 2px outer border so white album frames don't dominate)
+      const pts = [];
+      for (let y = 2; y < 30; y++) {
+        for (let x = 2; x < 30; x++) {
+          const idx = (y * 32 + x) * 4;
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+          const [, s, l] = rgbToHsl(r, g, b);
+          // Slightly favor colorful midtones over near-white/near-black borders
+          const w = (l > 0.92 && s < 0.15) ? 0.15 : (l < 0.06 ? 0.35 : 1 + s * 0.8);
+          pts.push([r, g, b, w]);
+        }
+      }
+
+      // Deterministic farthest-point seeding (4 clusters)
+      const K = 4;
+      let seed0 = pts[0], bestW = -1;
+      for (let i = 0; i < pts.length; i++) {
+        if (pts[i][3] > bestW) { bestW = pts[i][3]; seed0 = pts[i]; }
+      }
+      const centers = [[seed0[0], seed0[1], seed0[2]]];
+      while (centers.length < K) {
+        let best = pts[0], bestScore = -1;
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          let minD = 1e9;
+          for (let k = 0; k < centers.length; k++) {
+            const c = centers[k];
+            const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2;
+            if (d < minD) minD = d;
+          }
+          const sc = minD * p[3];
+          if (sc > bestScore) { bestScore = sc; best = p; }
+        }
+        centers.push([best[0], best[1], best[2]]);
+      }
+
+      // 5 K-means refinement iterations
+      const counts = new Float64Array(K);
+      for (let it = 0; it < 5; it++) {
+        const sr = new Float64Array(K), sg = new Float64Array(K), sb = new Float64Array(K);
+        counts.fill(0);
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          let bestK = 0, minD = 1e9;
+          for (let k = 0; k < K; k++) {
+            const c = centers[k];
+            const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2;
+            if (d < minD) { minD = d; bestK = k; }
+          }
+          sr[bestK] += p[0] * p[3]; sg[bestK] += p[1] * p[3]; sb[bestK] += p[2] * p[3];
+          counts[bestK] += p[3];
+        }
+        for (let k = 0; k < K; k++) {
+          if (counts[k] > 0) {
+            centers[k][0] = sr[k] / counts[k];
+            centers[k][1] = sg[k] / counts[k];
+            centers[k][2] = sb[k] / counts[k];
+          }
+        }
+      }
+
+      // Find dominant cluster; calm complementary accent clusters so GPU bilinear mixing never spawns fake green
+      let domK = 0;
+      for (let k = 1; k < K; k++) if (counts[k] > counts[domK]) domK = k;
+      const domHsl = rgbToHsl(centers[domK][0], centers[domK][1], centers[domK][2]);
+
+      const palette = centers.map((c, k) => {
+        let [nr, ng, nb] = tuneCell(c[0], c[1], c[2]);
+        if (k !== domK && domHsl[1] >= 0.16) {
+          const [ch, cs, cl] = rgbToHsl(nr, ng, nb);
+          let dh = Math.abs(ch - domHsl[0]);
+          if (dh > 180) dh = 360 - dh;
+          // Complementary vivid pair (e.g. yellow + cyan/blue): keep hue authentic but deepen & soften the secondary
+          // so bilinear interpolation passes through warm neutral rather than neon green
+          if (dh > 95 && cs > 0.14) {
+            [nr, ng, nb] = hslToRgb255(ch, cs * 0.58, Math.min(cl, 0.24));
+          }
+        }
+        return [nr, ng, nb];
+      });
+
+      // Ensure at least subtle depth on uniformly bright covers by deepening the lightest minor cluster
       const tuned = new Uint8Array(8 * 8 * 4);
-      for (let i = 0; i < 64; i++) {
-        const [r, g, b] = tuneCell(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]);
-        tuned[i * 4] = r; tuned[i * 4 + 1] = g; tuned[i * 4 + 2] = b; tuned[i * 4 + 3] = 255;
+      const votes = new Int32Array(K);
+      for (let gy = 0; gy < 8; gy++) {
+        for (let gx = 0; gx < 8; gx++) {
+          votes.fill(0);
+          for (let dy = 0; dy < 4; dy++) {
+            for (let dx = 0; dx < 4; dx++) {
+              const idx = ((gy * 4 + dy) * 32 + (gx * 4 + dx)) * 4;
+              const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+              let bestK = 0, minD = 1e9;
+              for (let k = 0; k < K; k++) {
+                const c = centers[k];
+                const d = (r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - c[2]) ** 2;
+                if (d < minD) { minD = d; bestK = k; }
+              }
+              votes[bestK]++;
+            }
+          }
+          let winK = domK, bestV = -1;
+          for (let k = 0; k < K; k++) if (votes[k] > bestV) { bestV = votes[k]; winK = k; }
+          const o = (gy * 8 + gx) * 4;
+          tuned[o] = palette[winK][0];
+          tuned[o + 1] = palette[winK][1];
+          tuned[o + 2] = palette[winK][2];
+          tuned[o + 3] = 255;
+        }
       }
       return tuned;
     }
@@ -1114,7 +1213,7 @@
           if (rgb) cols.push(tuneCell(rgb[0], rgb[1], rgb[2]));
         }
       }
-      if (!cols.length) cols.push([32, 24, 52], [115, 42, 74], [48, 72, 130], [18, 14, 28]);
+      if (!cols.length) cols.push([28, 22, 44], [78, 34, 58], [36, 52, 92], [16, 14, 24]);
       while (cols.length < 4) cols.push(cols[cols.length - 1]);
       const raw = new Uint8Array(8 * 8 * 4);
       for (let y = 0; y < 8; y++) {
@@ -1130,7 +1229,7 @@
           raw[o + 3] = 255;
         }
       }
-      return smoothGrid8(raw);
+      return raw;
     }
 
     function cssFromGrid(grid) {

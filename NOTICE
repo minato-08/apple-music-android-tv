@@ -8,6 +8,10 @@ repeat, search, home, settings and others) and the music note in the launcher ic
 and banner are based on Material Icons by Google, licensed under the Apache License,
 Version 2.0: https://github.com/google/material-design-icons/blob/master/LICENSE
 
+Fonts: assets/fonts/IBMPlexSansJP-Medium.woff2 and assets/fonts/IBMPlexSansJP-Bold.woff2
+are IBM Plex Sans JP (Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"),
+licensed under the SIL Open Font License, Version 1.1 (see assets/fonts/OFL-IBM-Plex.txt).
+
 Trademarks
 ----------
 Apple, Apple Music and Apple ID are trademarks of Apple Inc. This project is not
