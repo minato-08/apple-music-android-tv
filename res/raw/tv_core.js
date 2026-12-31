@@ -231,8 +231,8 @@
   // Bundled Japanese font (IBM Plex Sans JP, SIL OFL 1.1) is scoped via unicode-range so non-JP screens pay zero load cost.
   const brandFont = (window.__amtvBrand || {}).font;
   const jpRange = 'U+3000-30FF,U+31F0-31FF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FF00-FFEF,U+2014-2026';
-  const jpFontCss = '@font-face{font-family:"IBM Plex Sans JP";src:url(/amtv/IBMPlexSansJP-Medium.woff2) format("woff2");font-weight:100 599;font-display:swap;unicode-range:' + jpRange + '}'
-    + '@font-face{font-family:"IBM Plex Sans JP";src:url(/amtv/IBMPlexSansJP-Bold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:' + jpRange + '}';
+  const jpFontCss = '@font-face{font-family:"IBM Plex Sans JP";src:url(/amtv/IBMPlexSansJP-Medium.woff2) format("woff2");font-weight:100 599;font-display:swap;size-adjust:92%;unicode-range:' + jpRange + '}'
+    + '@font-face{font-family:"IBM Plex Sans JP";src:url(/amtv/IBMPlexSansJP-Bold.woff2) format("woff2");font-weight:600 900;font-display:swap;size-adjust:92%;unicode-range:' + jpRange + '}';
   hostCss.textContent = (brandFont ? '@font-face{font-family:"AMTV Brand";src:url(/amtv/' + brandFont
       + ') format("woff2");font-weight:1 1000;font-display:block}' : '')
     + jpFontCss
