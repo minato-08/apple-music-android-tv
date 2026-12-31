@@ -361,28 +361,30 @@
     void main() {
       vec2 p = (v_uv - 0.5) * vec2(1.777, 1.0);
 
-      // Broad, gentle 2-vortex liquid drift (large organic folds, never busy or streaky)
-      vec2 sp = swirlFast(p, u_sw.xy, 0.85, 0.55);
-      sp = swirlFast(sp, u_sw.zw, -0.78, 0.60);
+      // Asymmetric 2-vortex liquid field: broad gentle sweep (coarse) + tighter focal curl (dense)
+      vec2 sp = swirlFast(p, u_sw.xy, 0.92, 0.45);
+      sp = swirlFast(sp, u_sw.zw, -1.45, 1.85);
 
       vec2 a = vec2(
-        sin(sp.y * 0.95 + u_p1.x + cos(sp.x * 0.78 - u_p1.y)),
-        cos(sp.x * 0.92 - u_p1.z + sin(sp.y * 0.82 + u_p1.w))
+        sin(sp.y * 1.15 + u_p1.x + cos(sp.x * 0.94 - u_p1.y)),
+        cos(sp.x * 1.10 - u_p1.z + sin(sp.y * 0.98 + u_p1.w))
       );
-      vec2 f = a * 0.24 + vec2(
-        cos((sp.x + sp.y) * 0.80 - u_p2.x + a.y * 0.95),
-        sin((sp.x - sp.y) * 0.84 + u_p2.y + a.x * 0.95)
-      ) * 0.12;
+      vec2 f = a * 0.27 + vec2(
+        cos((sp.x + sp.y) * 1.02 - u_p2.x + a.y * 1.12),
+        sin((sp.x - sp.y) * 1.06 + u_p2.y + a.x * 1.12)
+      ) * 0.16;
 
-      vec2 q1 = sp * 0.30 + f * 0.34;
+      vec2 q1 = sp * 0.38 + f * 0.46;
       vec2 uv1 = vec2(u_r1.x * q1.x - u_r1.y * q1.y, u_r1.y * q1.x + u_r1.x * q1.y) + u_r1.zw;
 
-      vec2 q2 = sp * vec2(0.34, 0.26) - f * 0.30;
+      vec2 q2 = sp * vec2(0.45, 0.33) - f * 0.40;
       vec2 uv2 = vec2(u_r2.x * q2.x - u_r2.y * q2.y, u_r2.y * q2.x + u_r2.x * q2.y) + u_r2.zw;
 
-      float rib = smoothstep(-0.88, 0.88, sin(sp.x * 0.78 - sp.y * 0.68 + f.x * 1.5 - u_p2.z));
-      float darkRiver = smoothstep(0.10, 1.0, sin(sp.x * 0.72 - sp.y * 0.78 + f.y * 1.4 + u_p2.w));
-      float shade = 1.0 - darkRiver * 0.34;
+      // Spatially varying softness creates organic contrast between tight ribbons and wide washes
+      float edgeW = 0.32 + 0.50 * (0.5 + 0.5 * sin(sp.y * 0.68 - sp.x * 0.56 + u_p1.x));
+      float rib = smoothstep(-edgeW, edgeW, sin(sp.x * 0.96 - sp.y * 0.82 + f.x * 2.1 - u_p2.z));
+      float darkRiver = smoothstep(0.22, 0.94, sin(sp.x * 0.88 - sp.y * 0.94 + f.y * 1.9 + u_p2.w));
+      float shade = 1.0 - darkRiver * 0.42;
 
       vec3 col = sampleMarble(u_texB, uv1, uv2, rib, shade);
       if (u_blend < 0.999) {
@@ -396,8 +398,8 @@
     }`;
 
   function createFluidBackdrop(container) {
-    // 48×27 WebGL (1,296 px) or 32×18 CPU fallback (576 px): hardware-upscaled for silk smoothness
-    const canvas = h('canvas', { class: 'glbg', width: 48, height: 27 });
+    // 64×36 WebGL (2,304 px) or 32×18 CPU fallback (576 px): crisp enough for tight marble ribbons yet ultra-light
+    const canvas = h('canvas', { class: 'glbg', width: 64, height: 36 });
     const fbCanvas = h('canvas', { class: 'glbg', width: 32, height: 18 });
     let gl = null, prog = null, locs = null, texA = null, texB = null;
     let fbCtx = null, fbImg = null;
@@ -496,28 +498,29 @@
         for (let px = 0; px < W; px++) {
           let sx = (px / (W - 1) - 0.5) * 1.777, sy = y0;
           let dx = sx - sw1x, dy = sy - sw1y;
-          let ang = 0.85 / (1 + (dx * dx + dy * dy) * 0.55);
+          let ang = 0.92 / (1 + (dx * dx + dy * dy) * 0.45);
           let cs = Math.cos(ang), sn = Math.sin(ang);
           sx = sw1x + cs * dx - sn * dy; sy = sw1y + sn * dx + cs * dy;
 
           dx = sx - sw2x; dy = sy - sw2y;
-          ang = -0.78 / (1 + (dx * dx + dy * dy) * 0.60);
+          ang = -1.45 / (1 + (dx * dx + dy * dy) * 1.85);
           cs = Math.cos(ang); sn = Math.sin(ang);
           sx = sw2x + cs * dx - sn * dy; sy = sw2y + sn * dx + cs * dy;
 
-          const ax = Math.sin(sy * 0.95 + p1x + Math.cos(sx * 0.78 - p1y));
-          const ay = Math.cos(sx * 0.92 - p1z + Math.sin(sy * 0.82 + p1w));
-          const fx = ax * 0.24 + Math.cos((sx + sy) * 0.80 - p2x + ay * 0.95) * 0.12;
-          const fy = ay * 0.24 + Math.sin((sx - sy) * 0.84 + p2y + ax * 0.95) * 0.12;
+          const ax = Math.sin(sy * 1.15 + p1x + Math.cos(sx * 0.94 - p1y));
+          const ay = Math.cos(sx * 1.10 - p1z + Math.sin(sy * 0.98 + p1w));
+          const fx = ax * 0.27 + Math.cos((sx + sy) * 1.02 - p2x + ay * 1.12) * 0.16;
+          const fy = ay * 0.27 + Math.sin((sx - sy) * 1.06 + p2y + ax * 1.12) * 0.16;
 
-          const q1x = sx * 0.30 + fx * 0.34, q1y = sy * 0.30 + fy * 0.34;
+          const q1x = sx * 0.38 + fx * 0.46, q1y = sy * 0.38 + fy * 0.46;
           const u1 = r1c * q1x - r1s * q1y + o1x, v1 = r1s * q1x + r1c * q1y + o1y;
-          const q2x = sx * 0.34 - fx * 0.30, q2y = sy * 0.26 - fy * 0.30;
+          const q2x = sx * 0.45 - fx * 0.40, q2y = sy * 0.33 - fy * 0.40;
           const u2 = r2c * q2x - r2s * q2y + o2x, v2 = r2s * q2x + r2c * q2y + o2y;
 
-          const rib = sstep(-0.88, 0.88, Math.sin(sx * 0.78 - sy * 0.68 + fx * 1.5 - p2z));
-          const darkRiver = sstep(0.10, 1.0, Math.sin(sx * 0.72 - sy * 0.78 + fy * 1.4 + p2w));
-          const shade = 1 - darkRiver * 0.34;
+          const edgeW = 0.32 + 0.50 * (0.5 + 0.5 * Math.sin(sy * 0.68 - sx * 0.56 + p1x));
+          const rib = sstep(-edgeW, edgeW, Math.sin(sx * 0.96 - sy * 0.82 + fx * 2.1 - p2z));
+          const darkRiver = sstep(0.22, 0.94, Math.sin(sx * 0.88 - sy * 0.94 + fy * 1.9 + p2w));
+          const shade = 1 - darkRiver * 0.42;
 
           const evalGrid = (g, out) => {
             sampleTex8(g, u1, v1, c1);
@@ -1213,7 +1216,7 @@
             const cx = clamp(nx, 0, 7), cy = clamp(ny, 0, 7), idx = (cy * 8 + cx) * 4;
             sr += tuned[idx] * w; sg += tuned[idx + 1] * w; sb += tuned[idx + 2] * w; sw += w;
           };
-          add(x, y, 4); add(x - 1, y, 1); add(x + 1, y, 1); add(x, y - 1, 1); add(x, y + 1, 1);
+          add(x, y, 10); add(x - 1, y, 1); add(x + 1, y, 1); add(x, y - 1, 1); add(x, y + 1, 1);
           const o = (y * 8 + x) * 4;
           soft[o] = Math.round(sr / sw);
           soft[o + 1] = Math.round(sg / sw);
