@@ -136,7 +136,7 @@
   box-shadow: 0 0 0 2px rgba(255,255,255,.45), 0 6px 18px rgba(0,0,0,.38); }
 
 /* ---- Right column: Lyrics or Up Next (smooth cross-fade & slide between panes) ---- */
-.np .right { position: absolute; left: 432px; right: 56px; top: 0; bottom: 0; overflow: hidden;
+.np .right { position: absolute; left: 400px; right: 24px; top: 0; bottom: 0; overflow: hidden;
   opacity: 0; transform: translate3d(34px, 0, 0); pointer-events: none;
   transition: opacity .42s var(--ease), transform .58s var(--ease); will-change: transform, opacity; }
 .np.split .right { opacity: 1; transform: translate3d(0, 0, 0); pointer-events: auto; }
@@ -150,7 +150,7 @@
 .np .lyr-wrap { overflow: hidden;
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 84%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 84%, transparent 100%); }
-.np .lyr { position: absolute; left: 0; right: 0; top: 0; padding: 170px 8px 280px;
+.np .lyr { position: absolute; left: 0; right: 0; top: 0; padding: 170px 40px 280px;
   transition: transform .52s var(--ease); will-change: transform; }
 .np .ln { font-size: 26px; font-weight: 700; line-height: 1.34; letter-spacing: -.01em; margin: 0 0 24px;
   font-feature-settings: "palt" 1;
@@ -191,7 +191,7 @@
 .np .panel-empty .ic { font-size: 34px; opacity: .5; }
 
 /* ---- Up Next queue panel ---- */
-.np .upn-wrap { display: flex; flex-direction: column; padding: 48px 0 56px; }
+.np .upn-wrap { display: flex; flex-direction: column; padding: 48px 32px 56px; }
 .np .upn-hd { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 12px;
   border-bottom: 1px solid rgba(255,255,255,.12); margin-bottom: 10px; flex: none; }
 .np .upn-hd h3 { margin: 0; font-size: 16px; font-weight: 700; color: rgba(255,255,255,.94); letter-spacing: -.01em; }
